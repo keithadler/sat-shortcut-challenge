@@ -44,6 +44,16 @@ So the headline ratios measure how much faster brute force hashes than clause-le
 
 **This is a textbook case of the point above.** The problem has a known shortcut, which here is simply evaluating the function on every candidate, and the solver uses it. So we added Tier 4: SHA-256 problems with too many unknown bits to enumerate, where Kissat still solves most of them.
 
+### Bitcoin mining "in the preimage direction"
+
+On 29 November 2026 Frobenius was [reported](https://x.com/LH/status/2126893489262932371) as mining Bitcoin "in the *reverse* (preimage attack) direction", working from the output bits back to the nonce bits and transaction order, at only 2.4 times slower than mining software that uses SHA-NI instructions and a GPU. The same post says one machine would still need about 43 million years per block.
+
+That is what the nonce benchmark above would predict. Mining is already a search over candidates: each one costs one double SHA-256, and the expected number of candidates per block is set by the difficulty. A solver that evaluates every candidate with compiled hashing code will land within a small factor of dedicated mining software, whichever direction it calls the search. Coming within 2.4x is a good result for a bitsliced evaluator. It is not evidence that anything is being inverted.
+
+The 43-million-year figure tells the same story. With the network hashing at roughly 10^21 per second (our order-of-magnitude assumption for late 2026), a block takes about 6 × 10^23 hashes on average. Spreading that over 43 million years works out to a few hundred million candidates per second, which is brute-force throughput for one well-equipped machine. If a solver were working back from the output bits and pruning the search, it would need fewer candidate evaluations than brute force and would beat mining software at equal hashing speed. Running 2.4 times *slower* shows it is not pruning.
+
+We have not seen the code or the instances for this claim, so this is an inference from the post and the published nonce benchmark. What would change it is the same as before: a solve that takes measurably fewer evaluations than 2^k at real difficulty, or a Tier 4 instance, where enumeration is not an option.
+
 ## What a new solver would need to show
 
 In one sentence: **a large speedup, with checked certificates, on problems that nobody chose to suit the method and that have no known shortcut.**
@@ -70,6 +80,7 @@ The posts make several claims. This repository tests two of them. For fairness, 
 | It solves "a large subset of the NP-complete problem space in polynomial time" | Partly | True of every shortcut used here, each for its own family. The open question is how large the subset is. |
 | Speedups from 3.7x on Hamiltonian-cycle problems from six published families | Yes | The most checkable claim, and a believable size. Families chosen by other people are a fairer test than a home-made table. Our own graph method won on unsolvable cases and lost on one solvable case, so we have little to add here. We read only the opening of that post. |
 | 38,000x to 2,170,000x faster on SHA-256 nonce preimages "in the exponential limit" | Yes, instances are public | Frobenius solves the benchmark by brute force (about 30M SHA-256 evaluations per second). A plain brute-force loop does the 32-bit case in 47 s against its reported 87 s. The ratios compare hashing speed with CDCL, extrapolated past k ≈ 17. See [the section above](#the-sha-256-nonce-benchmark). |
+| Bitcoin mining "in the *reverse* (preimage attack) direction" only 2.4x slower than SHA-NI and GPU mining software | Not directly: no code or instances | 2.4x slower than mining software is what brute-force candidate evaluation gives, and the 43-million-year figure implies brute-force throughput. Pruning from the output bits would make it faster than mining software, not slower. See [the Bitcoin section](#bitcoin-mining-in-the-preimage-direction). |
 | Built in under five minutes and about twenty prompts | No | Only the author can know. It is consistent with combining existing methods. |
 
 We have left out the post's remarks comparing AI models. They are one person's experience on one task and nothing here can test them.

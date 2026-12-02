@@ -11,3 +11,8 @@ same machine, one core each).
 
 Return per instance: the answer, seconds for each solver, and an LRAT proof for
 every UNSAT. Proofs will be checked with tenet-sat and lrat-trim.
+
+## Results
+
+- Frobenius: all 20 answers certified, with times against march_cu. See [`CERTIFICATE.md`](CERTIFICATE.md).
+- jksat: proofs for the 10 unsatisfiable instances, all certified. No times or models were sent. See [`CERTIFICATE-jksat.md`](CERTIFICATE-jksat.md).

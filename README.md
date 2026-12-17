@@ -2,6 +2,8 @@
 
 **A small, friendly, reproducible test for any new SAT solver that reports very large speedups.**
 
+*What this is:* a SAT-solver benchmark. Some test families (Tier 4, and the nonce section below) encode reduced-round or small-search-space SHA-256 as CNF, purely as a structured problem family with planted solutions. Nothing here breaks, weakens or says anything about real SHA-256, Bitcoin, or any deployed system; see [Limits of this work](#limits-of-this-work).
+
 It was prompted by Luke Hutchison's [Frobenius](https://x.com/LH/status/2124247270824812710), reported as "an average of thousands of times faster than state of the art solvers across all problems". We think that is an exciting claim and we would like it to be true. This repository does not say it is false. It sets out, as concretely as we can, what a result like that needs to show, and offers a neutral place to show it. Luke, if you read this: consider it an invitation, not a rebuttal.
 
 ![Known shortcuts against CaDiCaL and Kissat](results/shortcut_chart.png)
@@ -32,7 +34,7 @@ That is not a criticism of building a solver this way. Recognising structure and
 
 On 27 November 2026 Frobenius was reported as 38,000 times faster than CaDiCaL, 61,400 times faster than Kissat and up to 2.17 million times faster than CryptoMiniSat "in the exponential limit" on SHA-256 nonce preimages. That benchmark is [public](https://github.com/lukehutch/SAT-benchmarks/tree/main/sha256-64r-nonce-scaling), so we tested it directly.
 
-Each instance is full 64-round SHA-256 with the digest given and the low k bits of one message word unknown, for k = 1 to 32. At k = 32 there are about 4.3 billion candidates. Frobenius's own write-up says it solves them by computing the hash for every candidate, at about 30 million per second. We wrote that loop in plain C ([`shortcuts/nonce_bruteforce.c`](shortcuts/nonce_bruteforce.c)):
+Each instance is full 64-round SHA-256 with the digest given and the low k bits of one message word unknown, for k = 1 to 32. At k = 32 there are about 4.3 billion candidates. Frobenius's own write-up says it solves them by computing the hash for every candidate, at about 30 million per second. We wrote that loop in plain C ([`shortcuts/nonce_enumerate.c`](shortcuts/nonce_enumerate.c)):
 
 | k = 32, one core | Time |
 |---|---|
@@ -40,17 +42,17 @@ Each instance is full 64-round SHA-256 with the digest given and the low k bits 
 | Frobenius, as reported (Ryzen 9 5950X) | 87 s |
 | Plain loop, portable C (Apple M3) | 472 s |
 
-So the headline ratios measure how much faster brute force hashes than clause-learning solvers, which are known to be poor at hash preimages. They are also extrapolated: no CDCL solver was run past k ≈ 17. All the solvers, Frobenius included, double their time with each extra bit. Our Kissat times on the same files at k = 10 and 12 matched the published table. Details are in [results/SHA256-NONCE.md](results/SHA256-NONCE.md).
+So the headline ratios measure how much faster a plain enumeration loop hashes than clause-learning solvers, which are known to be poor at hash preimages. They are also extrapolated: no CDCL solver was run past k ≈ 17. All the solvers, Frobenius included, double their time with each extra bit. Our Kissat times on the same files at k = 10 and 12 matched the published table. Details are in [results/SHA256-NONCE.md](results/SHA256-NONCE.md).
 
 **This is a textbook case of the point above.** The problem has a known shortcut, which here is simply evaluating the function on every candidate, and the solver uses it. So we added Tier 4: SHA-256 problems with too many unknown bits to enumerate, where Kissat still solves most of them.
 
-### Bitcoin mining "in the preimage direction"
+### The mining-direction claim
 
-On 29 November 2026 Frobenius was [reported](https://x.com/LH/status/2126893489262932371) as mining Bitcoin "in the *reverse* (preimage attack) direction", working from the output bits back to the nonce bits and transaction order, at only 2.4 times slower than mining software that uses SHA-NI instructions and a GPU. The same post says one machine would still need about 43 million years per block.
+On 29 November 2026 Frobenius was [reported](https://x.com/LH/status/2126893489262932371) as running the Bitcoin nonce search "in the *reverse* (preimage attack) direction" (his words), working from the output bits back to the nonce bits and transaction order, at only 2.4 times slower than the usual mining software that uses SHA-NI instructions and a GPU. The same post says one machine would still need about 43 million years per block.
 
-That is what the nonce benchmark above would predict. Mining is already a search over candidates: each one costs one double SHA-256, and the expected number of candidates per block is set by the difficulty. A solver that evaluates every candidate with compiled hashing code will land within a small factor of dedicated mining software, whichever direction it calls the search. Coming within 2.4x is a good result for a bitsliced evaluator. It is not evidence that anything is being inverted.
+That is what the nonce benchmark above would predict. Mining is already a search over candidates: each one costs one double SHA-256, and the expected number of candidates per block is set by the difficulty. A solver that evaluates every candidate with compiled hashing code will land within a small factor of the usual software, whichever direction it calls the search. Coming within 2.4x is a good result for a bitsliced evaluator. It is not evidence that anything is being inverted.
 
-The 43-million-year figure tells the same story. With the network hashing at roughly 10^21 per second (our order-of-magnitude assumption for late 2026), a block takes about 6 × 10^23 hashes on average. Spreading that over 43 million years works out to a few hundred million candidates per second, which is brute-force throughput for one well-equipped machine. If a solver were working back from the output bits and pruning the search, it would need fewer candidate evaluations than brute force and would beat mining software at equal hashing speed. Running 2.4 times *slower* shows it is not pruning.
+The 43-million-year figure tells the same story (and, to be clear, nobody is suggesting anyone mine this way; it is a scaling argument). With the network hashing at roughly 10^21 per second (our order-of-magnitude assumption for late 2026), a block takes about 6 × 10^23 hashes on average. Spreading that over 43 million years works out to a few hundred million candidates per second, which is plain enumeration throughput for one well-equipped machine. If a solver were working back from the output bits and pruning the search, it would need fewer candidate evaluations than brute force and would beat mining software at equal hashing speed. Running 2.4 times *slower* shows it is not pruning.
 
 We have not seen the code or the instances for this claim, so this is an inference from the post and the published nonce benchmark. What would change it is the same as before: a solve that takes measurably fewer evaluations than 2^k at real difficulty, or a Tier 4 instance, where enumeration is not an option.
 
@@ -79,8 +81,8 @@ The posts make several claims. This repository tests two of them. For fairness, 
 | The gap grows as problems get larger | Yes | We see the same with known shortcuts on structured families: the shortcut is polynomial and the general solver is not. So this is expected whether or not the method is new. |
 | It solves "a large subset of the NP-complete problem space in polynomial time" | Partly | True of every shortcut used here, each for its own family. The open question is how large the subset is. |
 | Speedups from 3.7x on Hamiltonian-cycle problems from six published families | Yes | The most checkable claim, and a believable size. Families chosen by other people are a fairer test than a home-made table. Our own graph method won on unsolvable cases and lost on one solvable case, so we have little to add here. We read only the opening of that post. |
-| 38,000x to 2,170,000x faster on SHA-256 nonce preimages "in the exponential limit" | Yes, instances are public | Frobenius solves the benchmark by brute force (about 30M SHA-256 evaluations per second). A plain brute-force loop does the 32-bit case in 47 s against its reported 87 s. The ratios compare hashing speed with CDCL, extrapolated past k ≈ 17. See [the section above](#the-sha-256-nonce-benchmark). |
-| Bitcoin mining "in the *reverse* (preimage attack) direction" only 2.4x slower than SHA-NI and GPU mining software | Not directly: no code or instances | 2.4x slower than mining software is what brute-force candidate evaluation gives, and the 43-million-year figure implies brute-force throughput. Pruning from the output bits would make it faster than mining software, not slower. See [the Bitcoin section](#bitcoin-mining-in-the-preimage-direction). |
+| 38,000x to 2,170,000x faster on SHA-256 nonce preimages "in the exponential limit" | Yes, instances are public | Frobenius solves the benchmark by enumeration (about 30M SHA-256 evaluations per second). A plain enumeration loop does the 32-bit case in 47 s against its reported 87 s. The ratios compare hashing speed with CDCL, extrapolated past k ≈ 17. See [the section above](#the-sha-256-nonce-benchmark). |
+| Nonce search "in the *reverse* (preimage attack) direction" (his words) only 2.4x slower than SHA-NI and GPU software | Not directly: no code or instances | 2.4x slower is what plain candidate enumeration gives, and the 43-million-year figure implies enumeration throughput. Pruning from the output bits would make it faster than mining software, not slower. See [the Bitcoin section](#bitcoin-mining-in-the-preimage-direction). |
 | Built in under five minutes and about twenty prompts | No | Only the author can know. It is consistent with combining existing methods. |
 
 We have left out the post's remarks comparing AI models. They are one person's experience on one task and nothing here can test them.
@@ -144,7 +146,7 @@ The first two write each instance to `shortcuts/cnf/` in DIMACS format as they r
 | `shortcuts/probsat.c` | a minimal local search, as a reference point for the satisfiable Tier 3 instances |
 | `shortcuts/sha256cnf.py`, `tier4.py` | reduced-round SHA-256 as CNF with a planted preimage; the Tier 4 instances |
 | `shortcuts/tier4_check.py`, `tier4_baseline.py` | checks a Tier 4 answer by hashing it; the Kissat baseline |
-| `shortcuts/nonce_bruteforce.c` | the plain enumeration loop for the SHA-256 nonce benchmark |
+| `shortcuts/nonce_enumerate.c` | the plain enumeration loop for the SHA-256 nonce benchmark |
 | `shortcuts/proofs_tenet_sat.sh` | writes LRAT proofs with CaDiCaL for the unsatisfiable instances and checks them with tenet-sat and lrat-trim |
 | `instances/` | all 96 instance files in DIMACS format |
 | `shortcuts/chart.py` | draws the chart |
@@ -157,7 +159,7 @@ The first two write each instance to `shortcuts/cnf/` in DIMACS format as they r
 - **Some shortcuts were given the original object** (the circuit or the graph), not only the encoded formula. The table in `results/RESULTS.md` says which.
 - **All 47 Tier 1 instances were generated by us**, and those timings were taken on a heavily loaded laptop. The large ratios are robust to that; the small ones are not.
 - **The SHA-256 nonce comparison crosses machines.** Our 47 s is on an Apple M3 and Frobenius's 87 s on a Ryzen 9 5950X, so the exact ratio means little. The point is only that a plain loop lands in the same range.
-- **Tier 4 is not a claim about SHA-256 security.** Reduced to 13 to 20 rounds, the hash is far weaker than the full 64 rounds. The instances are chosen so that a solver must reason rather than enumerate, not because they are cryptographically meaningful.
+- **Tier 4 is not a claim about SHA-256 security, and nothing here is cryptanalysis.** Reduced to 13 to 20 rounds, the hash is far weaker than the full 64 rounds, and every instance has a planted solution. The instances are chosen so that a solver must reason rather than enumerate, not because they are cryptographically meaningful. The full-round nonce section only re-measures a published benchmark with k ≤ 32 unknown bits.
 - **"Gave up" is a time limit, not a proof of hardness.** Ratios against a timeout are lower bounds.
 - Nothing here is a new technique. Every method used is in the literature.
 

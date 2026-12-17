@@ -1,5 +1,5 @@
 /*
- * nonce_bruteforce.c — the textbook baseline for lukehutch/SAT-benchmarks
+ * nonce_enumerate.c — the textbook baseline for lukehutch/SAT-benchmarks
  * sha256-64r-nonce-scaling: try every value of the k unknown low bits of W[0]
  * and run the full 64-round FIPS 180-4 compression (with feed-forward) on each,
  * until the digest matches. No SAT, no circuit, no clever tricks.
@@ -11,8 +11,8 @@
  * at 0x9E3779B9 / 2^32 = 0.618 of the space (the benchmark's sweep reaches it at 0.616).
  *
  * Two engines: portable C, and the ARMv8 SHA-256 instructions (one core, one lane).
- * Build:  clang -O3 -mcpu=native -o nonce_bruteforce nonce_bruteforce.c
- * Usage:  ./nonce_bruteforce K [c|hw]
+ * Build:  clang -O3 -mcpu=native -o nonce_enumerate nonce_enumerate.c
+ * Usage:  ./nonce_enumerate K [c|hw]
  */
 #include <stdint.h>
 #include <stdio.h>

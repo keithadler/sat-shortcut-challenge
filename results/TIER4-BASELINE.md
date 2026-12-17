@@ -4,7 +4,7 @@ Run on 27 November 2026 with `shortcuts/tier4_baseline.py 300 4`: a 300-second w
 
 **Solved: 18 of 24.** Not solved within the limit: the 6 instances at 19 and 20 rounds. All 24 are satisfiable, since each has a planted message.
 
-## Why brute force is out
+## Why enumeration is out
 
 Every instance gives the full 256-bit digest and leaves at least 64 message bits unknown.
 

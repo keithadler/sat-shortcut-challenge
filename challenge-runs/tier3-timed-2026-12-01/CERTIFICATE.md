@@ -41,7 +41,7 @@ The times below were measured by Luke Hutchison on an AMD Ryzen 9 5950X, one cor
 
 - On the 10 unsatisfiable instances, Frobenius was faster than march_cu on **all 10**, by 1.28× to 1.78×; typical lead **1.41×** (95% range 1.35–1.50×). Winning all 10 by chance would happen about 1 time in 1,000.
 - In a second single-core run that shared its core with compression jobs, the typical lead was 1.19×.
-- Both solvers' times grow about 4.3–4.7× for every 50 extra variables, and Frobenius's proof size grows 4.4×. The lead is a constant factor; the growth rate is the same.
+- Both solvers' times grow about 4.3× (march_cu) and 4.6–4.7× (Frobenius) per 50 extra variables; Frobenius's proof size grows 4.4×. The lead went from about 1.48× at n=400 to 1.35× at n=450, a gap within noise for five instances per size. Neither shows a better growth rate.
 
 ![Per-instance times](chart-1-per-instance.png)
 ![Scaling](chart-2-same-curve.png)

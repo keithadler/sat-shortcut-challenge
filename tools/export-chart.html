@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!--
+  A standalone page holding one chart, for exporting it as an image.
+
+  It loads the site's own stylesheet, data and drawing code, so the picture
+  here is the picture on the site: there is no second copy of the chart to
+  drift out of step. tools/export-chart.sh renders it with headless Chrome.
+
+  Open it directly in a browser if you want to look at it; ?chart=tier3 and
+  ?chart=tier4 select the other two.
+-->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Chart export</title>
+<link rel="stylesheet" href="../docs/assets/style.css">
+<style>
+  /* The page is one card, sized so the shot has no wasted space. The
+     resolution comes from Chrome's device scale factor, not from these
+     numbers, so everything here stays at readable on-screen sizes. */
+  html, body { margin: 0; padding: 0; background: var(--bg); }
+  body { width: 1000px; }
+  .shot { padding: 26px 28px 22px; }
+  .shot .chartbox { margin: 0; padding: 26px 26px 20px; }
+  .chart-head { margin-bottom: 14px; }
+  .chart-head h3 { font-size: 19px; }
+  .chart-sub { font-size: 13.5px; max-width: 46ch; }
+  .legend { max-width: 310px; justify-content: flex-end; }
+  figcaption { font-size: 12.5px; line-height: 1.5; }
+  /* The source, so the picture still says where it came from once it has
+     been saved, reposted and stripped of its caption. */
+  .source {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+    font-size: 12.5px; color: var(--ink-3);
+  }
+  .source b { color: var(--ink-2); font-weight: 600; }
+  .source code { font-family: var(--mono); font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="shot">
+    <figure class="chartbox">
+      <div class="chart-head">
+        <div>
+          <h3 id="head">Shortcut versus Kissat, per instance</h3>
+          <p class="chart-sub" id="sub">Each point is one problem. Above the line, the shortcut wins; below it, Kissat does.</p>
+        </div>
+        <div class="legend" id="legend-families"></div>
+      </div>
+      <div id="chart-scatter" class="chart"></div>
+      <div id="chart-tier3" class="chart"></div>
+      <div id="chart-tier4" class="chart"></div>
+      <figcaption id="cap">
+        Hollow points are lower bounds: the general solver hit its time limit, so its true time is longer and
+        the real gap is larger. Random 3-SAT, the one family with no known shortcut, sits on the line.
+      </figcaption>
+      <div class="source">
+        <span><b>The shortcut challenge</b> — 96 public instances, every answer certified</span>
+        <code>keithadler.github.io/sat-shortcut-challenge</code>
+      </div>
+    </figure>
+  </div>
+
+<script src="../docs/assets/data.js"></script>
+<script src="../docs/assets/app.js"></script>
+<script>
+  // Keep only the chart asked for, and label the page to match it.
+  var TEXT = {
+    scatter: null,
+    tier3: {
+      head: "Tier 3: Kissat on random 3-SAT, by size",
+      sub: "Time to decide each instance, log scale. Hollow points are unsolved at the limit.",
+      cap: "Nobody has a shortcut for these. Solving time climbs steeply with the number of variables, which is what a family with no known structure looks like."
+    },
+    tier4: {
+      head: "Tier 4: reduced-round SHA-256 preimages",
+      sub: "Kissat time per round count. The shaded region is open.",
+      cap: "Each instance plants a known preimage, so a satisfying assignment exists and can be checked by hashing it. Past 18 rounds we cannot solve them either."
+    }
+  };
+  var want = (new URLSearchParams(location.search).get("chart") || "scatter").toLowerCase();
+  ["scatter", "tier3", "tier4"].forEach(function (k) {
+    if (k !== want) {
+      var n = document.getElementById("chart-" + k);
+      if (n) n.remove();
+    }
+  });
+  if (TEXT[want]) {
+    document.getElementById("head").textContent = TEXT[want].head;
+    document.getElementById("sub").textContent = TEXT[want].sub;
+    document.getElementById("cap").textContent = TEXT[want].cap;
+  }
+  if (want !== "scatter") {
+    var lg = document.getElementById("legend-families");
+    if (lg) lg.remove();
+  }
+  // app.js runs as soon as it is parsed, which is before this script, so all
+  // three charts are already drawn and we are only taking the extras away.
+  document.documentElement.setAttribute("data-export-ready", "1");
+</script>
+</body>
+</html>

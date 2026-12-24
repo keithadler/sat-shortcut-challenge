@@ -3,7 +3,11 @@
 
 This is the same script we run on a submission, so you can run it first and fix anything
 it catches. It needs only Python 3 for models and checksums; proofs need a checker on your
-PATH (lrat-trim, drat-trim, cake_lpr, or tenet-sat via DOTNET).
+PATH (lrat-trim, drat-trim, cake_lpr, or tenet-sat via TENET_SAT_DLL).
+
+Where more than one of them can read a proof, the proof goes past all of them and every one
+has to accept it, which is the claim this challenge makes about the answers it publishes.
+One checker is enough to run the script; it just proves less.
 
     python3 verify.py submissions/my-solver/
     python3 verify.py submissions/my-solver/ --no-proofs     # skip the proof checking
@@ -180,8 +184,27 @@ def available_checkers():
     return found
 
 
+def reads_as_verified(out, returncode):
+    """Did a checker say the proof is good?
+
+    Note that "s NOT VERIFIED" must not read as a pass. The first two tests
+    cannot match it, and the loose third one excludes it explicitly.
+    """
+    upper = out.upper()
+    verified = ("s VERIFIED" in out or "s TRIVIALLY UNSAT" in out
+                or ("VERIFIED" in upper and "NOT VERIFIED" not in upper))
+    return verified and returncode in (0, 20, 42)
+
+
 def check_proof(cnf_path, proof_path, checkers, tmpdir, timeout):
-    """Run the proof through a checker that matches its format."""
+    """Run the proof through every checker that reads its format.
+
+    One checker accepting is not the claim this challenge makes. The claim is
+    that independent checkers agree, so all of them have to accept: a proof
+    one tool likes and another refuses is not verified. Disagreement means one
+    of the checkers is wrong, which is worth saying plainly rather than
+    reporting as an ordinary rejection.
+    """
     kind = "lrat" if proof_path.replace(".xz", "").replace(".gz", "").endswith(".lrat") else "drat"
     usable = [c for c in checkers if c[1] == kind] or checkers
     if not usable:
@@ -189,22 +212,36 @@ def check_proof(cnf_path, proof_path, checkers, tmpdir, timeout):
 
     cnf = decompress_to_temp(cnf_path, tmpdir)
     proof = decompress_to_temp(proof_path, tmpdir)
-    name, _, command = usable[0]
-    started = time.time()
-    try:
-        done = subprocess.run(command + [cnf, proof], capture_output=True, text=True, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return BAD, f"{name} did not finish within {timeout} s", None
-    except OSError as err:
-        return SKIP, f"could not run {name}: {err}", None
-    elapsed = time.time() - started
-    out = (done.stdout or "") + (done.stderr or "")
-    verified = ("s VERIFIED" in out or "s TRIVIALLY UNSAT" in out
-                or "VERIFIED" in out.upper() and "NOT VERIFIED" not in out.upper())
-    if verified and done.returncode in (0, 20, 42):
-        return OK, f"{name} accepted it in {elapsed:.1f} s", name
-    reason = next((l.strip() for l in reversed(out.splitlines()) if l.strip()), f"exit {done.returncode}")
-    return BAD, f"{name} rejected it: {reason[:160]}", name
+
+    accepted, rejected, ran = [], [], []
+    for name, _, command in usable:
+        started = time.time()
+        try:
+            done = subprocess.run(command + [cnf, proof], capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            ran.append(name)
+            rejected.append((name, f"did not finish within {timeout} s"))
+            continue
+        except OSError:
+            continue  # it is not really there; let the others speak
+        ran.append(name)
+        out = (done.stdout or "") + (done.stderr or "")
+        if reads_as_verified(out, done.returncode):
+            accepted.append((name, time.time() - started))
+        else:
+            reason = next((l.strip() for l in reversed(out.splitlines()) if l.strip()),
+                          f"exit {done.returncode}")
+            rejected.append((name, reason[:160]))
+
+    if not ran:
+        return SKIP, "no proof checker could be run", None
+    if accepted and rejected:
+        return BAD, ("the checkers DISAGREE, so one of them is wrong — "
+                     + ", ".join(f"{n} accepted" for n, _ in accepted) + "; "
+                     + ", ".join(f"{n} rejected ({r})" for n, r in rejected)), ran
+    if rejected:
+        return BAD, "; ".join(f"{n} rejected it: {r}" for n, r in rejected), ran
+    return OK, ", ".join(f"{n} accepted it in {t:.1f} s" for n, t in accepted), ran
 
 
 def check_tier4_hash(instance_name, literals):
@@ -267,8 +304,11 @@ def verify(directory, do_proofs=True, proof_timeout=3600):
             if meta.get(key):
                 print(f"  {key:<14} {meta[key]}")
     if do_proofs:
+        names = ", ".join(c[0] for c in checkers)
+        if len(checkers) > 1:
+            names += "  (all must accept)"
         print(f"  {'proof checker':<14} " +
-              (", ".join(c[0] for c in checkers) if checkers else S.warn("none found — proofs will be skipped")))
+              (names if checkers else S.warn("none found — proofs will be skipped")))
     print()
 
     report, failures, skipped = [], 0, 0

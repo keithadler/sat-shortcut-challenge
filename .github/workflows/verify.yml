@@ -35,6 +35,34 @@ jobs:
           git clone --depth 1 https://github.com/arminbiere/lrat-trim /tmp/lrat-trim
           cd /tmp/lrat-trim && ./configure && make
           echo "/tmp/lrat-trim" >> "$GITHUB_PATH"
+
+      # The repository claims that two independent checkers agree on every
+      # proof. One checker in CI would test a weaker claim than the one we
+      # make, so the second one is built here and required below.
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - name: Build tenet-sat, the second independent checker
+        run: |
+          git clone --depth 1 https://github.com/keithadler/tenet-sat /tmp/tenet-sat
+          cd /tmp/tenet-sat && dotnet build -c Release --nologo
+          dll=/tmp/tenet-sat/src/TenetSat/bin/Release/net10.0/tenetsat.dll
+          test -f "$dll" || { echo "tenet-sat did not produce $dll"; find /tmp/tenet-sat -name '*.dll' | head; exit 1; }
+          echo "TENET_SAT_DLL=$dll" >> "$GITHUB_ENV"
+
+      - name: Both checkers must be present, not just one
+        run: |
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, ".")
+          import verify
+          found = [c[0] for c in verify.available_checkers()]
+          print("checkers found:", ", ".join(found) or "none")
+          missing = {"lrat-trim", "tenet-sat"} - set(found)
+          if missing:
+              sys.exit(f"missing: {', '.join(sorted(missing))} — the proofs would go past fewer "
+                       f"checkers than this repository claims they do")
+          PY
+
       - name: Negative controls for verify.py
         run: python3 tools/selftest_verify.py
       - name: The worked example must verify

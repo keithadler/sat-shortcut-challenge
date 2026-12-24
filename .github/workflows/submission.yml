@@ -1,8 +1,9 @@
 name: check a submission
 
 # Runs verify.py over a submission: every model against the original clauses, every proof
-# through lrat-trim. It runs automatically when a pull request touches submissions/, and you
-# can run it by hand from the Actions tab on any directory in the repository.
+# through two independent checkers, lrat-trim and tenet-sat, both of which must accept it.
+# It runs automatically when a pull request touches submissions/, and you can run it by hand
+# from the Actions tab on any directory in the repository.
 #
 # You can also run exactly this on your own fork before submitting, which is the point:
 # nothing about the check is private to us.
@@ -34,11 +35,25 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
 
-      - name: Build lrat-trim (the proof checker)
+      - name: Build lrat-trim (the first proof checker)
         run: |
           git clone --depth 1 https://github.com/arminbiere/lrat-trim /tmp/lrat-trim
           cd /tmp/lrat-trim && ./configure && make
           echo "/tmp/lrat-trim" >> "$GITHUB_PATH"
+
+      # A submitted proof goes past both checkers and has to satisfy each. One
+      # implementation accepting a proof is a weaker thing than two unrelated
+      # ones accepting it, and the stronger claim is the one worth making about
+      # somebody else's result.
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - name: Build tenet-sat (the second proof checker)
+        run: |
+          git clone --depth 1 https://github.com/keithadler/tenet-sat /tmp/tenet-sat
+          cd /tmp/tenet-sat && dotnet build -c Release --nologo
+          dll=/tmp/tenet-sat/src/TenetSat/bin/Release/net10.0/tenetsat.dll
+          test -f "$dll" || { echo "tenet-sat did not produce $dll"; find /tmp/tenet-sat -name '*.dll' | head; exit 1; }
+          echo "TENET_SAT_DLL=$dll" >> "$GITHUB_ENV"
 
       - name: Which submissions changed
         id: pick

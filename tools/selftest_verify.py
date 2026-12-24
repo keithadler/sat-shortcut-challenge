@@ -130,10 +130,15 @@ def proof_controls(tmp):
     sys.path.insert(0, ROOT)
     import verify as verifier
 
-    if not verifier.available_checkers():
+    checkers = verifier.available_checkers()
+    if not checkers:
         print("\nProof controls: skipped, no checker installed")
         print("  (install lrat-trim, or run `make solvers`, to exercise the proof path)")
         return 0, 0
+    # Say which ones ran. Whether the proofs went past one checker or several
+    # is the difference between the claim this repository makes and a weaker
+    # one, so it should be visible in the log rather than inferred.
+    print(f"\nChecking proofs with: {', '.join(c[0] for c in checkers)}")
     if not os.path.exists(FIXTURE):
         print(f"\nProof controls: missing fixture {FIXTURE}")
         return 1, 1
@@ -177,6 +182,74 @@ def proof_controls(tmp):
     return failures, len(cases)
 
 
+def agreement_controls(tmp):
+    """Does a proof really have to satisfy every checker, not just the first one?
+
+    The checkers here are stubs that answer as they are told, so the question
+    being asked is about verify.py's rule rather than about any real checker,
+    and the controls run anywhere — no checker need be installed.
+    """
+    sys.path.insert(0, ROOT)
+    import verify as verifier
+
+    if not os.path.exists(FIXTURE):
+        print(f"\nAgreement controls: missing fixture {FIXTURE}")
+        return 1, 1
+
+    stub_path = os.path.join(tmp, "stub_checker.py")
+    with open(stub_path, "w") as fh:
+        fh.write(
+            "import sys\n"
+            "if sys.argv[1] == 'accept':\n"
+            "    print('s VERIFIED'); sys.exit(0)\n"
+            "print('s NOT VERIFIED'); print('c step 7 is not implied'); sys.exit(1)\n"
+        )
+
+    def stub(answer):
+        return (f"stub-{answer}", "lrat", [sys.executable, stub_path, answer])
+
+    cnf = os.path.join(ROOT, "instances", "tier1", "chessboard_8x8_unsat.cnf")
+    cases = [
+        ("both checkers accept it",            [stub("accept"), stub("accept")], verifier.OK),
+        ("the second one refuses",             [stub("accept"), stub("refuse")], verifier.BAD),
+        ("the first one refuses",              [stub("refuse"), stub("accept")], verifier.BAD),
+        ("both refuse",                        [stub("refuse"), stub("refuse")], verifier.BAD),
+    ]
+
+    print("\nAgreement controls: one checker accepting must not be enough")
+    failures = 0
+    for label, checkers, want in cases:
+        with tempfile.TemporaryDirectory() as box:
+            status, note, _ = verifier.check_proof(cnf, FIXTURE, checkers, box, 120)
+        if status != want:
+            failures += 1
+            print(f"  FAIL  {label} — wanted {want}, got {status} ({note})")
+        else:
+            print(f"  ok    {label} — {status}")
+
+    # A split decision means one of the checkers is wrong, which is a different
+    # and more serious thing than a proof both of them refuse.
+    with tempfile.TemporaryDirectory() as box:
+        _, note, _ = verifier.check_proof(cnf, FIXTURE, [stub("accept"), stub("refuse")], box, 120)
+    if "DISAGREE" in note:
+        print("  ok    a split decision is named as a disagreement")
+    else:
+        failures += 1
+        print(f"  FAIL  a split decision was reported as an ordinary rejection: {note}")
+
+    # And a checker that cannot be run must not be counted as having agreed.
+    with tempfile.TemporaryDirectory() as box:
+        status, note, ran = verifier.check_proof(
+            cnf, FIXTURE, [("ghost", "lrat", ["/nonexistent/checker"]), stub("accept")], box, 120)
+    if ran == ["stub-accept"] and status == verifier.OK:
+        print("  ok    a checker that will not start is left out, not counted as agreeing")
+    else:
+        failures += 1
+        print(f"  FAIL  a checker that will not start was mishandled: {status} {note} {ran}")
+
+    return failures, len(cases) + 2
+
+
 def run_verify_with_proofs(directory):
     done = subprocess.run([PY, os.path.join(ROOT, "verify.py"), directory, "--proof-timeout", "300"],
                           capture_output=True, text=True, cwd=ROOT,
@@ -213,6 +286,10 @@ def main():
         proof_failures, proof_total = proof_controls(tmp)
         failures += proof_failures
         total += proof_total
+
+        agree_failures, agree_total = agreement_controls(tmp)
+        failures += agree_failures
+        total += agree_total
 
     print()
     if failures:

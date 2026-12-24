@@ -1,0 +1,133 @@
+name: big proof, both checkers
+
+# The everyday CI checks proofs of a few kilobytes. That exercises the plumbing but
+# not the checkers: tenet-sat reads a proof in batches and checks each batch across
+# cores, and none of that machinery engages on a 25 KB fixture. Any disagreement
+# between the two checkers would live in the large proofs, where they stop sharing
+# a code path in spirit as well as in fact.
+#
+# So this one writes a real proof with CaDiCaL — hundreds of megabytes, if you pick
+# php_11_10 — and puts it through verify.py, which runs lrat-trim and tenet-sat and
+# requires both to accept it. It is slow and manual on purpose. Run it after
+# changing either checker, or before trusting a result that rests on a big proof.
+
+on:
+  workflow_dispatch:
+    inputs:
+      instance:
+        description: "Which unsatisfiable instance to prove"
+        type: choice
+        default: php_11_10
+        options:
+          - php_11_10           # about 315 MB of proof, the largest here
+          - random3sat_n300_s1  # about 130 MB, and the only Tier 3 one
+          - ham_bipartite_14_15 # about 121 MB
+          - cec_mult_8x8_arr_vs_wal  # about 47 MB
+          - php_10_9            # about 28 MB, the quick one to test this workflow with
+      threads:
+        description: "Threads for tenet-sat (its parallel path is the point)"
+        default: "4"
+      solver_timeout:
+        description: "Seconds to let CaDiCaL run"
+        default: "1800"
+
+jobs:
+  big-proof:
+    name: a large proof, accepted by both checkers
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Build CaDiCaL, which writes the proof
+        run: |
+          git clone --depth 1 https://github.com/arminbiere/cadical /tmp/cadical
+          cd /tmp/cadical && ./configure && make -j"$(nproc)"
+          echo "/tmp/cadical/build" >> "$GITHUB_PATH"
+
+      - name: Build lrat-trim (checker one)
+        run: |
+          git clone --depth 1 https://github.com/arminbiere/lrat-trim /tmp/lrat-trim
+          cd /tmp/lrat-trim && ./configure && make
+          echo "/tmp/lrat-trim" >> "$GITHUB_PATH"
+
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - name: Build tenet-sat (checker two)
+        run: |
+          git clone --depth 1 https://github.com/keithadler/tenet-sat /tmp/tenet-sat
+          cd /tmp/tenet-sat && dotnet build -c Release --nologo
+          dll=/tmp/tenet-sat/src/TenetSat/bin/Release/net10.0/tenetsat.dll
+          test -f "$dll" || { echo "tenet-sat did not produce $dll"; exit 1; }
+          echo "TENET_SAT_DLL=$dll" >> "$GITHUB_ENV"
+
+      - name: Write the proof
+        id: prove
+        run: |
+          set -euo pipefail
+          name="${{ inputs.instance }}"
+          cnf=$(ls instances/tier1/"$name".cnf instances/tier3/"$name".cnf 2>/dev/null | head -1)
+          test -n "$cnf" || { echo "no instance file for $name"; exit 1; }
+          mkdir -p /tmp/run/certificates
+          start=$(date +%s)
+          # Exit 20 means unsatisfiable, which is the answer we want; anything
+          # else, including running out of time, means there is no proof to check.
+          set +e
+          cadical -q -t "${{ inputs.solver_timeout }}" --lrat "$cnf" /tmp/run/certificates/proof.lrat
+          code=$?
+          set -e
+          test $code -eq 20 || { echo "CaDiCaL exited $code, so it did not prove $name unsatisfiable"; exit 1; }
+          solve_s=$(( $(date +%s) - start ))
+          echo "solve_s=$solve_s" >> "$GITHUB_OUTPUT"
+          echo "bytes=$(stat -c %s /tmp/run/certificates/proof.lrat)" >> "$GITHUB_OUTPUT"
+          printf '%s\tUNSAT\t%s\tcertificates/proof.lrat\t-\n' "$name" "$solve_s" > /tmp/run/results.tsv
+
+      - name: Both checkers must accept it
+        env:
+          TENET_SAT_THREADS: ${{ inputs.threads }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, ".")
+          import verify
+          found = [c[0] for c in verify.available_checkers()]
+          print("checkers:", ", ".join(found))
+          missing = {"lrat-trim", "tenet-sat"} - set(found)
+          if missing:
+              sys.exit(f"missing {', '.join(sorted(missing))} — this run would prove less than it claims")
+          PY
+          # verify.py runs every checker that reads the format and fails unless
+          # all of them accept, so the exit code is the whole verdict.
+          python3 verify.py /tmp/run --proof-timeout 3600
+
+      - name: Say what happened
+        if: always()
+        run: |
+          {
+            echo "### ${{ inputs.instance }}"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| proof | ${{ steps.prove.outputs.bytes }} bytes |"
+            echo "| CaDiCaL | ${{ steps.prove.outputs.solve_s }} s |"
+            echo "| tenet-sat threads | ${{ inputs.threads }} |"
+            echo "| checkers | lrat-trim and tenet-sat, both required to accept |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The proof is far too big to keep, and regenerating it is this workflow's
+      # whole job, so only the small text goes to the artifact.
+      - name: Keep the log, not the proof
+        if: always()
+        run: |
+          mkdir -p /tmp/out
+          ls -l /tmp/run/certificates > /tmp/out/proof-size.txt 2>&1 || true
+          cp /tmp/run/results.tsv /tmp/out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: big-proof-${{ inputs.instance }}
+          path: /tmp/out
+          retention-days: 7

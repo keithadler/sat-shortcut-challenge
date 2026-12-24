@@ -180,7 +180,14 @@ def available_checkers():
             found.append((tool, kind, [tool]))
     tenet = os.environ.get("TENET_SAT_DLL")
     if tenet and os.path.exists(tenet) and shutil.which("dotnet"):
-        found.append(("tenet-sat", "lrat", ["dotnet", tenet, "check"]))
+        command = ["dotnet", tenet, "check"]
+        # tenet-sat decides its own thread count, which is the right default.
+        # Set TENET_SAT_THREADS to pin it, as the big-proof run does, where
+        # how many cores were used is part of what is being reported.
+        threads = os.environ.get("TENET_SAT_THREADS", "").strip()
+        if threads.isdigit() and int(threads) > 0:
+            command += ["--threads", threads]
+        found.append(("tenet-sat", "lrat", command))
     return found
 
 

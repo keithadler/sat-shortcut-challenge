@@ -174,10 +174,18 @@ def proof_controls(tmp):
     print("\nProof controls: a real LRAT proof, and three broken versions of it")
     failures = 0
     for label, path, want in cases:
-        code, _ = run_verify_with_proofs(path)
+        code, output = run_verify_with_proofs(path)
         good = (code == 0) if want == 0 else (code != 0)
+        # A broken proof that one checker refuses and another accepts also comes
+        # back as a rejection, so the exit code alone would hide the worse fault
+        # of the two checkers disagreeing. Say so instead of passing quietly.
+        split = "DISAGREE" in output
+        if split:
+            good = False
         failures += not good
         verdict = "accepted" if code == 0 else "rejected"
+        if split:
+            verdict = "rejected, but THE CHECKERS DISAGREED — one of them is wrong"
         print(f"  {'ok   ' if good else 'FAIL '} {label} — {verdict}")
     return failures, len(cases)
 

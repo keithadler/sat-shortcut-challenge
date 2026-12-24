@@ -18,12 +18,17 @@ on:
         description: "Which unsatisfiable instance to prove"
         type: choice
         default: php_11_10
+        # Proof sizes as measured by this workflow on 24 December 2026. They
+        # depend on the CaDiCaL version, which is built fresh on each run and
+        # may take a different route to the same contradiction: the table in
+        # results/PROOFS-TENET-SAT.md records quite different sizes for the
+        # same instances. Treat these as a rough ordering, not a promise.
         options:
-          - php_11_10           # about 315 MB of proof, the largest here
-          - random3sat_n300_s1  # about 130 MB, and the only Tier 3 one
-          - ham_bipartite_14_15 # about 121 MB
-          - cec_mult_8x8_arr_vs_wal  # about 47 MB
-          - php_10_9            # about 28 MB, the quick one to test this workflow with
+          - php_11_10                # 241 MB
+          - random3sat_n300_s1       # 116 MB, and the only Tier 3 one
+          - ham_bipartite_14_15      # 333 MB, the largest here
+          - cec_mult_8x8_arr_vs_wal  # 46 MB
+          - php_10_9                 # 28 MB, the quick one to test this workflow with
       threads:
         description: "Threads for tenet-sat (its parallel path is the point)"
         default: "4"

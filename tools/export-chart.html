@@ -19,7 +19,9 @@
      resolution comes from Chrome's device scale factor, not from these
      numbers, so everything here stays at readable on-screen sizes. */
   html, body { margin: 0; padding: 0; background: var(--bg); }
-  body { width: 1000px; }
+  /* The window Chrome is given sets the layout width; the script picks it
+     per preset. Opened by hand, the page simply fills the window. */
+  body { width: 100%; }
   .shot { padding: 26px 28px 22px; }
   .shot .chartbox { margin: 0; padding: 26px 26px 20px; }
   .chart-head { margin-bottom: 14px; }
@@ -36,6 +38,19 @@
   }
   .source b { color: var(--ink-2); font-weight: 600; }
   .source code { font-family: var(--mono); font-size: 12px; }
+
+  /* The social preset, for feeds that crop a tall picture down to 16:9 and
+     would otherwise cut off the heading and the source. The explaining text
+     goes, because the post itself can carry it; the title and the source
+     stay, because a picture travels away from its post. */
+  body.social .chart-sub,
+  body.social figcaption { display: none; }
+  body.social .shot { padding: 20px 22px 18px; }
+  body.social .chartbox { padding: 22px 24px 16px; }
+  body.social .chart-head { margin-bottom: 6px; }
+  body.social .chart-head h3 { font-size: 21px; }
+  body.social .legend { max-width: 660px; font-size: 13px; }
+  body.social .source { margin-top: 12px; padding-top: 12px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -79,7 +94,9 @@
       cap: "Each instance plants a known preimage, so a satisfying assignment exists and can be checked by hashing it. Past 18 rounds we cannot solve them either."
     }
   };
-  var want = (new URLSearchParams(location.search).get("chart") || "scatter").toLowerCase();
+  var q = new URLSearchParams(location.search);
+  var want = (q.get("chart") || "scatter").toLowerCase();
+  if ((q.get("preset") || "") === "social") document.body.classList.add("social");
   ["scatter", "tier3", "tier4"].forEach(function (k) {
     if (k !== want) {
       var n = document.getElementById("chart-" + k);

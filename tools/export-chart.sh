@@ -3,9 +3,10 @@
 # Render a chart from the site to a PNG, for posting somewhere that cannot
 # run JavaScript.
 #
-#   tools/export-chart.sh                 # the scatter, 2400 px wide
-#   tools/export-chart.sh tier3           # another chart
-#   tools/export-chart.sh scatter 3000    # another width
+#   tools/export-chart.sh                        # the scatter, 2400 px wide
+#   tools/export-chart.sh tier3                  # another chart
+#   tools/export-chart.sh scatter 3000           # another width
+#   tools/export-chart.sh scatter 2400 social    # 16:9, for feeds that crop
 #
 # The picture comes from the site's own code and data by way of
 # tools/export-chart.html, so it cannot say something the site does not.
@@ -18,15 +19,22 @@ set -euo pipefail
 
 CHART="${1:-scatter}"
 WIDTH="${2:-2400}"
+PRESET="${3:-full}"
 
 case "$CHART" in
   scatter|tier3|tier4) ;;
   *) echo "export-chart.sh: unknown chart '$CHART' (scatter, tier3 or tier4)" >&2; exit 2 ;;
 esac
+case "$PRESET" in
+  full|social) ;;
+  *) echo "export-chart.sh: unknown preset '$PRESET' (full or social)" >&2; exit 2 ;;
+esac
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(dirname "$here")"
-out="$root/docs/assets/chart-$CHART.png"
+name="chart-$CHART"
+[ "$PRESET" = social ] && name="$name-social"
+out="$root/docs/assets/$name.png"
 
 if [ ! -f "$root/docs/assets/data.js" ]; then
   echo "export-chart.sh: docs/assets/data.js is missing; run python3 docs/build_data.py" >&2
@@ -55,7 +63,14 @@ fi
 # slice off the edges, so this leaves room to come back down to exactly the
 # requested width, and reducing an image keeps it sharp where enlarging would
 # not.
+#
+# The social preset lays out wider. The plot keeps its own proportions
+# whatever the width, while the heading and the source line are a fixed
+# height, so a wider page is a shallower card — which is what 16:9 wants.
+# Widening indefinitely would shrink the lettering, so this goes far enough
+# to leave only a slim margin either side.
 PAGE_W=1000
+[ "$PRESET" = social ] && PAGE_W=1250
 SCALE="$(echo "scale=4; $WIDTH * 1.1 / $PAGE_W" | bc)"
 
 # Taller than any of the charts needs, because Chrome photographs the window
@@ -74,7 +89,7 @@ trap 'rm -rf "$profile"' EXIT
   --window-size="$PAGE_W,$PAGE_H" \
   --user-data-dir="$profile" \
   --screenshot="$out" \
-  "file://$here/export-chart.html?chart=$CHART" \
+  "file://$here/export-chart.html?chart=$CHART&preset=$PRESET" \
   >/dev/null 2>&1
 
 if [ ! -s "$out" ]; then
@@ -86,11 +101,11 @@ fi
 # background the chart did not need. Cut back to the card itself and give it
 # an even margin, which also makes the height follow the chart instead of
 # a number kept in step by hand.
-python3 - "$out" "$WIDTH" <<'PY'
+python3 - "$out" "$WIDTH" "$PRESET" <<'PY'
 import sys
 from PIL import Image
 
-path, want = sys.argv[1], int(sys.argv[2])
+path, want, preset = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 im = Image.open(path).convert("RGB")
 bg = im.getpixel((0, 0))
 
@@ -108,13 +123,29 @@ if not rows or not cols:
     sys.exit(1)
 
 card = im.crop((cols[0], rows[0], cols[-1] + 1, rows[-1] + 1))
-m = round(card.width * 0.016)
-out = Image.new("RGB", (card.width + 2 * m, card.height + 2 * m), bg)
-out.paste(card, (m, m))
 
-# Down to the width that was asked for, keeping the proportions.
-if out.width != want:
-    out = out.resize((want, round(out.height * want / out.width)), Image.LANCZOS)
+if preset == "social":
+    # Exactly 16:9, with the whole card inside it. Feeds crop a taller
+    # picture towards its middle, which would take the heading off the top
+    # and the source off the bottom; sized to fit, nothing is lost. Any
+    # room left over becomes background, which the card already sits on.
+    W, H = want, round(want * 9 / 16)
+    m = round(W * 0.014)
+    fit = min((W - 2 * m) / card.width, (H - 2 * m) / card.height)
+    card = card.resize(
+        (max(1, round(card.width * fit)), max(1, round(card.height * fit))),
+        Image.LANCZOS,
+    )
+    out = Image.new("RGB", (W, H), bg)
+    out.paste(card, ((W - card.width) // 2, (H - card.height) // 2))
+else:
+    m = round(card.width * 0.016)
+    out = Image.new("RGB", (card.width + 2 * m, card.height + 2 * m), bg)
+    out.paste(card, (m, m))
+    # Down to the width that was asked for, keeping the proportions.
+    if out.width != want:
+        out = out.resize((want, round(out.height * want / out.width)), Image.LANCZOS)
+
 out.save(path, optimize=True)
 PY
 
@@ -124,4 +155,4 @@ d = open('$out','rb').read(33)
 print('%dx%d' % struct.unpack('>II', d[16:24]))
 ")"
 bytes="$(wc -c < "$out" | tr -d ' ')"
-echo "Wrote docs/assets/chart-$CHART.png  ($size, $bytes bytes)"
+echo "Wrote docs/assets/$name.png  ($size, $bytes bytes)"

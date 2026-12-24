@@ -42,6 +42,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import NamedTuple
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SEARCH = ["instances/tier1", "instances/tier3", "instances/tier4", "challenge-runs"]
@@ -172,22 +173,38 @@ def decompress_to_temp(path, tmpdir):
     return plain
 
 
+class Checker(NamedTuple):
+    """How to run one proof checker, and how to read what it says.
+
+    `before` and `after` bracket the formula and the proof, because tenet-sat
+    takes its options after the two file names and treats them as a usage
+    error before. `broken_codes` are exit codes meaning the tool could not run
+    at all — a different thing from the tool refusing the proof, and worth
+    keeping apart, since calling one the other sends you looking for a fault
+    in the proof that is not there.
+    """
+    name: str
+    kind: str
+    before: tuple
+    after: tuple = ()
+    broken_codes: frozenset = frozenset()
+
+
 def available_checkers():
     """Which proof checkers can we actually run here?"""
     found = []
     for tool, kind in (("lrat-trim", "lrat"), ("drat-trim", "drat"), ("cake_lpr", "lrat")):
         if shutil.which(tool):
-            found.append((tool, kind, [tool]))
+            found.append(Checker(tool, kind, (tool,)))
     tenet = os.environ.get("TENET_SAT_DLL")
     if tenet and os.path.exists(tenet) and shutil.which("dotnet"):
-        command = ["dotnet", tenet, "check"]
-        # tenet-sat decides its own thread count, which is the right default.
+        # tenet-sat picks its own thread count, which is the right default.
         # Set TENET_SAT_THREADS to pin it, as the big-proof run does, where
-        # how many cores were used is part of what is being reported.
+        # how many cores it was given is part of what is being reported.
         threads = os.environ.get("TENET_SAT_THREADS", "").strip()
-        if threads.isdigit() and int(threads) > 0:
-            command += ["--threads", threads]
-        found.append(("tenet-sat", "lrat", command))
+        after = ("--threads", threads) if threads.isdigit() and int(threads) > 0 else ()
+        # Its exit codes: 0 verified, 1 not verified, 2 usage or I/O error.
+        found.append(Checker("tenet-sat", "lrat", ("dotnet", tenet, "check"), after, frozenset({2})))
     return found
 
 
@@ -220,28 +237,39 @@ def check_proof(cnf_path, proof_path, checkers, tmpdir, timeout):
     cnf = decompress_to_temp(cnf_path, tmpdir)
     proof = decompress_to_temp(proof_path, tmpdir)
 
-    accepted, rejected, ran = [], [], []
-    for name, _, command in usable:
+    accepted, rejected, broken, ran = [], [], [], []
+    for c in usable:
         started = time.time()
         try:
-            done = subprocess.run(command + [cnf, proof], capture_output=True, text=True, timeout=timeout)
+            done = subprocess.run(list(c.before) + [cnf, proof] + list(c.after),
+                                  capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
-            ran.append(name)
-            rejected.append((name, f"did not finish within {timeout} s"))
+            ran.append(c.name)
+            rejected.append((c.name, f"did not finish within {timeout} s"))
             continue
         except OSError:
             continue  # it is not really there; let the others speak
-        ran.append(name)
+        ran.append(c.name)
         out = (done.stdout or "") + (done.stderr or "")
-        if reads_as_verified(out, done.returncode):
-            accepted.append((name, time.time() - started))
+        last = next((l.strip() for l in reversed(out.splitlines()) if l.strip()),
+                    f"exit {done.returncode}")
+        if done.returncode in c.broken_codes:
+            broken.append((c.name, last[:160]))
+        elif reads_as_verified(out, done.returncode):
+            accepted.append((c.name, time.time() - started))
         else:
-            reason = next((l.strip() for l in reversed(out.splitlines()) if l.strip()),
-                          f"exit {done.returncode}")
-            rejected.append((name, reason[:160]))
+            rejected.append((c.name, last[:160]))
 
     if not ran:
         return SKIP, "no proof checker could be run", None
+    # A checker that could not run has said nothing about the proof, so the
+    # agreement we claim is not there to report either way.
+    if broken:
+        note = "; ".join(f"{n} could not run: {r}" for n, r in broken)
+        others = ", ".join(f"{n} accepted" for n, _ in accepted) \
+            + ("; " if accepted and rejected else "") \
+            + ", ".join(f"{n} rejected" for n, _ in rejected)
+        return BAD, f"{note}{' (' + others + ')' if others else ''}", ran
     if accepted and rejected:
         return BAD, ("the checkers DISAGREE, so one of them is wrong — "
                      + ", ".join(f"{n} accepted" for n, _ in accepted) + "; "

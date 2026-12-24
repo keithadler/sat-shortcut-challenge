@@ -210,11 +210,16 @@ def agreement_controls(tmp):
             "import sys\n"
             "if sys.argv[1] == 'accept':\n"
             "    print('s VERIFIED'); sys.exit(0)\n"
+            "if sys.argv[1] == 'broken':\n"
+            "    print('usage: checker check FORMULA PROOF'); sys.exit(2)\n"
             "print('s NOT VERIFIED'); print('c step 7 is not implied'); sys.exit(1)\n"
         )
 
     def stub(answer):
-        return (f"stub-{answer}", "lrat", [sys.executable, stub_path, answer])
+        # Exit 2 means the tool could not run, as it does for tenet-sat.
+        return verifier.Checker(f"stub-{answer}", "lrat",
+                                (sys.executable, stub_path, answer),
+                                broken_codes=frozenset({2}))
 
     cnf = os.path.join(ROOT, "instances", "tier1", "chessboard_8x8_unsat.cnf")
     cases = [
@@ -246,16 +251,28 @@ def agreement_controls(tmp):
         print(f"  FAIL  a split decision was reported as an ordinary rejection: {note}")
 
     # And a checker that cannot be run must not be counted as having agreed.
+    ghost = verifier.Checker("ghost", "lrat", ("/nonexistent/checker",))
     with tempfile.TemporaryDirectory() as box:
-        status, note, ran = verifier.check_proof(
-            cnf, FIXTURE, [("ghost", "lrat", ["/nonexistent/checker"]), stub("accept")], box, 120)
+        status, note, ran = verifier.check_proof(cnf, FIXTURE, [ghost, stub("accept")], box, 120)
     if ran == ["stub-accept"] and status == verifier.OK:
         print("  ok    a checker that will not start is left out, not counted as agreeing")
     else:
         failures += 1
         print(f"  FAIL  a checker that will not start was mishandled: {status} {note} {ran}")
 
-    return failures, len(cases) + 2
+    # A checker that starts and then fails on its own arguments has said
+    # nothing about the proof. Reporting that as a refusal would read as the
+    # two checkers disagreeing and send someone hunting a fault in the proof.
+    with tempfile.TemporaryDirectory() as box:
+        status, note, _ = verifier.check_proof(
+            cnf, FIXTURE, [stub("accept"), stub("broken")], box, 120)
+    if status == verifier.BAD and "could not run" in note and "DISAGREE" not in note:
+        print("  ok    a checker that fails to run is reported as such, not as a disagreement")
+    else:
+        failures += 1
+        print(f"  FAIL  a broken checker was misreported: {status} — {note}")
+
+    return failures, len(cases) + 3
 
 
 def run_verify_with_proofs(directory):

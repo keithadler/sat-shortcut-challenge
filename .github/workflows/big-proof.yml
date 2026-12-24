@@ -68,8 +68,14 @@ jobs:
         run: |
           set -euo pipefail
           name="${{ inputs.instance }}"
-          cnf=$(ls instances/tier1/"$name".cnf instances/tier3/"$name".cnf 2>/dev/null | head -1)
+          # Look tier by tier. Asking ls for a path that is not there would
+          # exit 2 and, under pipefail, take the whole step with it.
+          cnf=""
+          for tier in tier1 tier3 tier4; do
+            if [ -f "instances/$tier/$name.cnf" ]; then cnf="instances/$tier/$name.cnf"; break; fi
+          done
           test -n "$cnf" || { echo "no instance file for $name"; exit 1; }
+          echo "proving $cnf"
           mkdir -p /tmp/run/certificates
           start=$(date +%s)
           # Exit 20 means unsatisfiable, which is the answer we want; anything

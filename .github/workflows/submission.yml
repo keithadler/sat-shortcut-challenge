@@ -1,0 +1,77 @@
+name: check a submission
+
+# Runs verify.py over a submission: every model against the original clauses, every proof
+# through lrat-trim. It runs automatically when a pull request touches submissions/, and you
+# can run it by hand from the Actions tab on any directory in the repository.
+#
+# You can also run exactly this on your own fork before submitting, which is the point:
+# nothing about the check is private to us.
+
+on:
+  pull_request:
+    paths: ["submissions/**"]
+  workflow_dispatch:
+    inputs:
+      directory:
+        description: "Submission directory to check, e.g. submissions/my-solver"
+        required: true
+        default: "submissions/example-probsat"
+      proof_timeout:
+        description: "Seconds allowed per proof"
+        required: false
+        default: "1800"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Build lrat-trim (the proof checker)
+        run: |
+          git clone --depth 1 https://github.com/arminbiere/lrat-trim /tmp/lrat-trim
+          cd /tmp/lrat-trim && ./configure && make
+          echo "/tmp/lrat-trim" >> "$GITHUB_PATH"
+
+      - name: Which submissions changed
+        id: pick
+        run: |
+          if [ -n "${{ github.event.inputs.directory }}" ]; then
+            echo "dirs=${{ github.event.inputs.directory }}" >> "$GITHUB_OUTPUT"
+          else
+            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+            dirs=$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD -- submissions/ \
+                   | cut -d/ -f1,2 | sort -u | tr '\n' ' ')
+            echo "dirs=${dirs}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify
+        run: |
+          set -o pipefail
+          status=0
+          for dir in ${{ steps.pick.outputs.dirs }}; do
+            [ -f "$dir/results.tsv" ] || { echo "skipping $dir (no results.tsv)"; continue; }
+            echo "::group::$dir"
+            python3 verify.py "$dir" \
+              --proof-timeout "${{ github.event.inputs.proof_timeout || 1800 }}" \
+              --json "report-$(basename "$dir").json" | tee -a summary.txt || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-reports
+          path: |
+            report-*.json
+            summary.txt
+          if-no-files-found: ignore

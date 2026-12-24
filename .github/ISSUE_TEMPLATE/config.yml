@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: The rules, in full
+    url: https://github.com/keithadler/sat-shortcut-challenge/blob/main/CHALLENGE.md
+    about: What each tier asks for and what would count as a new technique.
+  - name: How to lay out a submission
+    url: https://github.com/keithadler/sat-shortcut-challenge/blob/main/SUBMITTING.md
+    about: The directory layout, the results file, and the verifier you can run yourself.

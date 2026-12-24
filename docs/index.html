@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The SAT shortcut challenge</title>
+<meta name="description" content="An open, reproducible test for any SAT solver that reports very large speedups: 96 instances in four tiers, every answer checked by certificate.">
+<meta property="og:title" content="The SAT shortcut challenge">
+<meta property="og:description" content="If a solver wins every row of a benchmark table by thousands, every problem in the table had a shortcut. Here is a test that tells the two apart.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⊨</text></svg>">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="brand" href="#top"><span class="glyph">⊨</span> <span>shortcut challenge</span></a>
+    <nav>
+      <a href="#result">Result</a>
+      <a href="#why">Why</a>
+      <a href="#tiers">Tiers</a>
+      <a href="#open">Open now</a>
+      <a href="#submit">Submit</a>
+    </nav>
+    <div class="bar-end">
+      <button id="theme" class="icon-btn" type="button" aria-label="Switch between light and dark"><span data-theme-icon></span></button>
+      <a class="gh" href="https://github.com/keithadler/sat-shortcut-challenge">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ───────────────────────────── hero ───────────────────────────── -->
+<section id="top" class="hero">
+  <div class="wrap">
+    <p class="eyebrow">An open invitation · SAT solver benchmarking</p>
+    <h1>If your solver is thousands of&nbsp;times faster,<br>here is where to show it.</h1>
+    <p class="lede">
+      A benchmark table where one solver wins every row by a factor of thousands is exactly what you get
+      when every problem in the table has a known shortcut. Such a table cannot tell a new technique from
+      an old one. This is a small, reproducible test that can: <strong>96 instances in four tiers</strong>,
+      chosen so that some of them have no shortcut to find, and <strong>every answer must come with a
+      certificate</strong> that an independent checker accepts.
+    </p>
+
+    <div class="cta">
+      <a class="btn primary" href="#result">What happened so far</a>
+      <a class="btn" href="#submit">Submit a result</a>
+      <a class="btn ghost" href="https://github.com/keithadler/sat-shortcut-challenge/tree/main/instances">Get the instances</a>
+    </div>
+
+    <dl class="stats" id="hero-stats"></dl>
+  </div>
+</section>
+
+<!-- ─────────────────────────── the result ─────────────────────────── -->
+<section id="result" class="band">
+  <div class="wrap">
+    <p class="kicker">The challenge was taken up</p>
+    <h2>Two solvers answered. Every certificate checked out.</h2>
+    <p class="intro">
+      On 1 December 2026 we posted twenty freshly generated random 3-SAT instances — seeds nobody had
+      seen, so no solver could have been tuned to them — and asked for answers with certificates.
+      Here is what came back.
+    </p>
+
+    <div class="cards two">
+      <article class="card result-card">
+        <header>
+          <h3>Frobenius</h3>
+          <span class="pill ok">20 / 20 certified</span>
+        </header>
+        <p>
+          All twenty answers correct: ten satisfying assignments checked against the original clauses, ten
+          LRAT proofs of unsatisfiability accepted by <em>two</em> independent checkers.
+        </p>
+        <div class="bignum">
+          <strong data-stat="frob-lead">1.41×</strong>
+          <span>typical lead over <code>march_cu -p</code> on the ten unsatisfiable instances,
+          same machine, one core each (range 1.28× to 1.78×, and it won all ten)</span>
+        </div>
+        <p class="fine">
+          Winning all ten by chance would happen about once in a thousand, so the lead is real. It is also
+          about 1.4 times, not thousands of times — and the growth rate per 50 extra variables is the same
+          for both solvers, so neither is pulling away from the other as instances get bigger.
+        </p>
+      </article>
+
+      <article class="card result-card">
+        <header>
+          <h3>jksat</h3>
+          <span class="pill ok">10 / 10 certified</span>
+        </header>
+        <p>
+          Proofs for the ten unsatisfiable instances, all accepted by both checkers. No models and no times
+          were submitted, so this is a correctness result rather than a speed one.
+        </p>
+        <div class="bignum">
+          <strong>independent</strong>
+          <span>agreement — two unrelated solvers, two sets of proofs, the same ten instances found
+          unsatisfiable</span>
+        </div>
+        <p class="fine">
+          Its proofs are about a third the size of the Frobenius proofs for the same instances, though the
+          two runs may not use the same proof encoding, so the sizes are not a like-for-like comparison.
+        </p>
+      </article>
+    </div>
+
+    <figure class="shot">
+      <img src="assets/chart-timed-per-instance.png" alt="Dot plot: Frobenius against march_cu on ten unsatisfiable instances, log time axis, Frobenius faster on all ten by 1.28 to 1.78 times.">
+      <figcaption>
+        Times measured by Luke Hutchison on a Ryzen 9 5950X, one core per solver.
+        The proofs certify the answers, not the times.
+        <a href="https://github.com/keithadler/sat-shortcut-challenge/blob/main/challenge-runs/tier3-timed-2026-12-01/CERTIFICATE.md">Full certificate →</a>
+      </figcaption>
+    </figure>
+
+    <div class="verdict">
+      <h3>What we take from this</h3>
+      <p>
+        A 1.4× lead over the strongest known method on problems with no shortcut is a <em>good engineering
+        result</em>, and the author deserves credit both for it and for running the test in the open on
+        instances he had not seen. It is a different claim from being thousands of times faster across all
+        problems — and that is the distinction this challenge exists to draw. The original claim is not
+        refuted here; it is simply not what this test measured. The
+        <a href="#open">fresh set posted on 5 December</a> is still open.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── why ─────────────────────────── -->
+<section id="why" class="band alt">
+  <div class="wrap">
+    <p class="kicker">The thing a benchmark table hides</p>
+    <h2>Known shortcuts already beat the best solvers by thousands</h2>
+    <p class="intro">
+      We took methods that have been in the literature for years, some for decades — Gaussian elimination,
+      a matching bound, SAT sweeping, plain graph tests — and ran them against CaDiCaL and Kissat on 47
+      problems in nine families. Nothing here is new. Every point below is an old method.
+    </p>
+
+    <figure class="chartbox">
+      <div class="chart-head">
+        <div>
+          <h3>Shortcut versus Kissat, per instance</h3>
+          <p class="chart-sub">Each point is one problem. Above the line, the shortcut wins; below it, Kissat does.</p>
+        </div>
+        <div class="legend" id="legend-families"></div>
+      </div>
+      <div id="chart-scatter" class="chart" role="img"
+           aria-label="Log-log scatter of shortcut time against Kissat time for 43 instances. Structured families sit far above the parity line at up to 18,000 times faster; random 3-SAT sits on the line."></div>
+      <figcaption>
+        Hollow points are lower bounds: the general solver hit its time limit, so its true time is longer and
+        the real gap is larger. Random 3-SAT, the one family with no known shortcut, sits on the line —
+        there the method simply falls back to CaDiCaL.
+      </figcaption>
+    </figure>
+
+    <div class="cards three">
+      <article class="card">
+        <h3>Where a shortcut exists</h3>
+        <p class="pointnum" data-stat="max-ratio">18,000×</p>
+        <p>The largest gap we measured, on hidden-XOR formulas: 1.1&nbsp;ms against a 20-second
+        timeout. Pigeonhole, mutilated chessboard and multiplier equivalence tell the same story.</p>
+      </article>
+      <article class="card">
+        <h3>Where none exists</h3>
+        <p class="pointnum">1.0×</p>
+        <p>Uniform random 3-SAT at the hard ratio. No structure to find, so nothing to gain.
+        Every method we tried lands on the diagonal.</p>
+      </article>
+      <article class="card">
+        <h3>What that implies</h3>
+        <p class="pointnum">∴</p>
+        <p>A table of thousand-fold wins on every row is evidence about the <em>problems chosen</em>,
+        not about the solver. To learn something about the solver, you need problems nobody chose.</p>
+      </article>
+    </div>
+
+    <p class="aside">
+      This is not a criticism of building a solver this way. Recognising structure and dispatching to the
+      right method is real engineering, and several production solvers do some of it.
+      <a href="https://github.com/keithadler/sat-shortcut-challenge/blob/main/results/RESULTS.md">All 47 measurements →</a>
+    </p>
+  </div>
+</section>
+
+<!-- ─────────────────────────── tiers ─────────────────────────── -->
+<section id="tiers" class="band">
+  <div class="wrap">
+    <p class="kicker">The test</p>
+    <h2>Four tiers, hardest last</h2>
+    <p class="intro">
+      In one sentence: <strong>a large speedup, with checked certificates, on problems that nobody chose to
+      suit the method and that have no known shortcut.</strong> Tier 1 shows your solver finds structure.
+      Tiers 2 to 4 are where a new technique would show.
+    </p>
+
+    <div class="tiers">
+      <article class="tier">
+        <div class="tier-n">1</div>
+        <div class="tier-body">
+          <h3>Our 47 instances <span class="tag">warm-up</span></h3>
+          <p>Nine families with known shortcuts. Match or beat them. This shows your solver finds
+          structure — it does not show the technique is new, and a result on this tier alone is not evidence.</p>
+          <p class="baseline"><span>Baseline</span> shortcuts beat both solvers by up to 18,000× where a shortcut exists, and not at all where none does.</p>
+        </div>
+      </article>
+
+      <article class="tier">
+        <div class="tier-n">2</div>
+        <div class="tier-body">
+          <h3>A neutral public set <span class="tag">nobody chose it</span></h3>
+          <p>The SAT Competition main track, as published by the organisers, with the competition's
+          5,000-second limit and its PAR-2 score.</p>
+          <p class="baseline"><span>Bar for "new"</span> a PAR-2 score at least ten times better than Kissat's.</p>
+        </div>
+      </article>
+
+      <article class="tier">
+        <div class="tier-n">3</div>
+        <div class="tier-body">
+          <h3>No known shortcut <span class="tag">the real test</span></h3>
+          <p>Uniform random 3-SAT at ratio 4.26, 300 to 500 variables. The satisfiable ones are a known
+          exception — a 60-line local search solves all 15 in milliseconds — so the
+          <strong>unsatisfiable</strong> ones are the test, and they need proofs.</p>
+          <div id="chart-tier3" class="chart small" role="img" aria-label="Kissat time against number of variables on the 25 Tier 3 instances, log scale, with the 8 unsolved instances marked at the time limit."></div>
+          <p class="baseline"><span>Baseline</span> Kissat 4.0.4 solved <strong data-stat="t3-solved">17</strong> of 25 in 300 s. But Kissat is not the bar here: <code>march_cu -p</code> decides <code>n400_s4</code> in 168 s where Kissat needed 3,587 s.</p>
+        </div>
+      </article>
+
+      <article class="tier">
+        <div class="tier-n">4</div>
+        <div class="tier-body">
+          <h3>Too big to enumerate <span class="tag">stretch goal</span></h3>
+          <p>24 reduced-round SHA-256 preimages with at least 64 unknown bits, so trying candidates one by
+          one would take thousands of years. A solver has to reason instead. Every answer is checked by
+          hashing it.</p>
+          <div id="chart-tier4" class="chart small" role="img" aria-label="Kissat time by round count on the Tier 4 instances: solved up to 18 rounds, none at 19 or 20 within 300 seconds."></div>
+          <p class="baseline"><span>Baseline</span> Kissat solves <strong data-stat="t4-solved">18</strong> of 24, and none at 19 or 20 rounds. Solving those six would be real evidence.</p>
+        </div>
+      </article>
+    </div>
+
+    <div class="rules">
+      <h3>The rules, in full</h3>
+      <ol>
+        <li><strong>Certificates.</strong> A satisfying assignment, or a DRAT/LRAT proof that
+          <code>drat-trim</code>, <code>cake_lpr</code>, <code>lrat-trim</code> or <code>tenet-sat</code>
+          accepts. An answer without a certificate does not count.</li>
+        <li><strong>Same machine.</strong> Run your solver and Kissat on the same hardware, one core each,
+          and report both. On Tier 3, run <code>march_cu -p</code> too.</li>
+        <li><strong>Report everything.</strong> Every instance in the tier, timeouts and wrong answers
+          included. State the time limit.</li>
+        <li><strong>Say what the solver was given.</strong> The DIMACS file only, or also the original
+          circuit or graph.</li>
+      </ol>
+      <a class="btn" href="https://github.com/keithadler/sat-shortcut-challenge/blob/main/CHALLENGE.md">Read CHALLENGE.md →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── open now ─────────────────────────── -->
+<section id="open" class="band alt">
+  <div class="wrap">
+    <p class="kicker">Open right now</p>
+    <h2>Two things nobody has done yet</h2>
+
+    <div class="cards two">
+      <article class="card open-card">
+        <span class="pill wait">awaiting results</span>
+        <h3>The 5 December timed set</h3>
+        <p>
+          Twenty fresh instances at 400 and 450 variables. The seeds were drawn at random at the moment of
+          posting, so no solver can have seen them or been tuned to them. Run your solver and
+          <code>march_cu -p</code> on the same machine, one core each, and send the answers with
+          certificates.
+        </p>
+        <a class="btn small" href="https://github.com/keithadler/sat-shortcut-challenge/tree/main/challenge-runs/tier3-timed-2026-12-05">Get the set →</a>
+      </article>
+
+      <article class="card open-card">
+        <span class="pill wait">unsolved</span>
+        <h3>Tier 4 at 19 and 20 rounds</h3>
+        <p>
+          Six instances. Each fixes a full 256-bit digest and leaves all 512 message bits unknown, so
+          enumeration is hopeless at any speed. Kissat solves 18 rounds in 201 s and gets nowhere on
+          19 in 300 s. We do not know how to solve these either — that is the point.
+        </p>
+        <a class="btn small" href="https://github.com/keithadler/sat-shortcut-challenge/tree/main/instances/tier4">Get the instances →</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── submit ─────────────────────────── -->
+<section id="submit" class="band">
+  <div class="wrap">
+    <p class="kicker">Submitting</p>
+    <h2>Three steps, and a script that checks your work before we do</h2>
+    <p class="intro">
+      Results are welcome from anyone, for any solver, whichever way they come out. We rerun what we can
+      and publish the outcome — including if it shows we were wrong to be cautious.
+    </p>
+
+    <ol class="steps">
+      <li>
+        <h3>Solve, and keep the certificates</h3>
+        <p>A model for every SAT answer, an LRAT or DRAT proof for every UNSAT answer, and the time for
+        your solver and for the baseline on the same machine.</p>
+      </li>
+      <li>
+        <h3>Check it yourself</h3>
+        <p>The same verifier we use is in the repository. It checks every model against the original
+        clauses and runs every proof through a real checker.</p>
+<pre><code><span class="c"># lay out a submission directory, then:</span>
+python3 verify.py submissions/my-solver/
+</code></pre>
+      </li>
+      <li>
+        <h3>Open an issue or a pull request</h3>
+        <p>There is a form that asks for exactly what the rules need, so nothing is missed.</p>
+        <p class="btnrow">
+          <a class="btn small primary" href="https://github.com/keithadler/sat-shortcut-challenge/issues/new?template=submission.yml">Open the submission form →</a>
+          <a class="btn small" href="https://github.com/keithadler/sat-shortcut-challenge/blob/main/SUBMITTING.md">Read SUBMITTING.md</a>
+        </p>
+      </li>
+    </ol>
+
+    <div class="checkers">
+      <h3>How your proofs get checked</h3>
+      <p>
+        Every proof goes through two independent checkers written by different people in different
+        languages: <a href="https://github.com/keithadler/tenet-sat">tenet-sat</a> and
+        <a href="https://github.com/arminbiere/lrat-trim">lrat-trim</a>. On our own instances they accept
+        all 26 proofs CaDiCaL wrote and reject all 8 deliberately broken ones. Checking is far cheaper than
+        solving: proofs that took CaDiCaL 40 seconds to produce are checked in under a second.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── limits ─────────────────────────── -->
+<section id="limits" class="band alt">
+  <div class="wrap narrow">
+    <p class="kicker">Honesty</p>
+    <h2>What this does not show</h2>
+    <ul class="limits">
+      <li><strong>It says nothing about how any closed solver works.</strong> We reproduced the
+        <em>shape</em> of a benchmark table on families we could build.</li>
+      <li><strong>We did not win everywhere.</strong> On adders our shortcut gained about 2×, and on
+        planted Hamiltonian cycles it lost to CaDiCaL outright.</li>
+      <li><strong>Some shortcuts were given the original object</strong> — the circuit or the graph — not
+        only the encoded formula. The results table says which.</li>
+      <li><strong>Our Tier 1 timings were taken on a loaded laptop.</strong> The large ratios survive that;
+        the small ones do not.</li>
+      <li><strong>"Gave up" is a time limit, not a proof of hardness.</strong> Ratios against a timeout are
+        lower bounds.</li>
+      <li><strong>Nothing here is cryptanalysis.</strong> The SHA-256 tiers use a hash reduced to 13–20
+        rounds as a structured problem family with planted answers. They say nothing about real SHA-256,
+        Bitcoin, or any deployed system.</li>
+      <li><strong>No technique here is new.</strong> Every method used is in the literature.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>
+      <strong>The shortcut challenge.</strong> Keith Adler, working with Claude (Anthropic).
+      Apache-2.0. Offered in a friendly spirit, and open to any solver.
+    </p>
+    <p class="fine">
+      CaDiCaL and Kissat are by Armin Biere and collaborators; march_cu by Marijn Heule;
+      lrat-trim by Armin Biere and Florian Pollitt; python-sat by Alexey Ignatiev and collaborators.
+      Every number on this page is generated from the measurement files in
+      <a href="https://github.com/keithadler/sat-shortcut-challenge/tree/main/results">results/</a>
+      by <code>docs/build_data.py</code>.
+    </p>
+  </div>
+</footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

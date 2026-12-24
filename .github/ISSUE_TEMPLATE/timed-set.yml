@@ -1,0 +1,30 @@
+name: Ask for a fresh timed set
+description: Request instances generated now, with seeds nobody has seen, for a timed run.
+title: "[timed set] <solver>"
+labels: ["timed-run"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A timed set is generated at the moment it is posted, with random seeds, so no solver
+        can have been tuned to it. This is the strongest form of the test and the fairest
+        to you: nobody can say afterwards that the instances were chosen.
+  - type: input
+    id: solver
+    attributes:
+      label: Solver
+    validations: { required: true }
+  - type: dropdown
+    id: size
+    attributes:
+      label: What size would you like?
+      options:
+        - "n=400 and n=450, ten each (the usual set)"
+        - "Smaller, as a warm-up"
+        - "Larger — say how large in the notes"
+    validations: { required: true }
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything about your setup, how long you expect to need, or what you would like changed.

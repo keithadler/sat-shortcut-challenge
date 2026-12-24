@@ -1,0 +1,54 @@
+name: pages
+
+# Publish docs/ to GitHub Pages. The data the site draws is rebuilt from results/ first,
+# so the published page can never show a number that results/ does not.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "results/**"
+      - "challenge-runs/**"
+      - "README.md"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Rebuild the site data from results/
+        run: python3 docs/build_data.py
+
+      - name: Copy the timed-run charts into the site
+        run: |
+          cp challenge-runs/tier3-timed-2026-12-01/chart-1-per-instance.png docs/assets/chart-timed-per-instance.png
+          cp challenge-runs/tier3-timed-2026-12-01/chart-2-same-curve.png   docs/assets/chart-timed-scaling.png
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: docs }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,12 +1,37 @@
 # The shortcut challenge: an open invitation to show a SAT solver is new
 
+[![verify](https://github.com/keithadler/sat-shortcut-challenge/actions/workflows/verify.yml/badge.svg)](https://github.com/keithadler/sat-shortcut-challenge/actions/workflows/verify.yml)
+[![instances](https://img.shields.io/badge/instances-96%20checksummed-informational)](instances/)
+[![certificates](https://img.shields.io/badge/certificates%20checked-30-success)](LEADERBOARD.md)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 **A small, friendly, reproducible test for any new SAT solver that reports very large speedups.**
+
+**[→ The challenge, on one page](https://keithadler.github.io/sat-shortcut-challenge/)** ·
+[Results so far](LEADERBOARD.md) · [How to submit](SUBMITTING.md) · [The rules](CHALLENGE.md)
 
 *What this is:* a SAT-solver benchmark. Some test families (Tier 4, and the nonce section below) encode reduced-round or small-search-space SHA-256 as CNF, purely as a structured problem family with planted solutions. Nothing here breaks, weakens or says anything about real SHA-256, Bitcoin, or any deployed system; see [Limits of this work](#limits-of-this-work).
 
 It was prompted by Luke Hutchison's [Frobenius](https://x.com/LH/status/2124247270824812710), reported as "an average of thousands of times faster than state of the art solvers across all problems". We think that is an exciting claim and we would like it to be true. This repository does not say it is false. It sets out, as concretely as we can, what a result like that needs to show, and offers a neutral place to show it. Luke, if you read this: consider it an invitation, not a rebuttal.
 
 ![Known shortcuts against CaDiCaL and Kissat](results/shortcut_chart.png)
+
+## The challenge was taken up
+
+On 1 December 2026 we posted 20 freshly generated random 3-SAT instances, with seeds nobody had seen, and asked for answers with certificates. Two solvers answered.
+
+| Solver | Reported | Certified | Against `march_cu -p`, same machine |
+|---|---|---|---|
+| **Frobenius** | all 20 | **20 / 20** | faster on all 10 unsatisfiable, 1.28× to 1.78×, typically **1.41×** |
+| **jksat** | the 10 unsatisfiable | **10 / 10** | no times submitted |
+
+Every certificate checked out: ten models against the original clauses, ten LRAT proofs accepted by two independent checkers, and the same again for jksat. Winning all ten against the strongest known method, on instances that could not have been tuned for, would happen by chance about once in a thousand — so **the lead is real**. It is also about 1.4 times rather than thousands of times, and both solvers' times grow at about the same rate per 50 extra variables, so neither pulls away as instances get larger.
+
+That is what good engineering of a known method looks like, and Luke deserves credit both for the result and for running the test in the open on instances he had not seen. It is a different claim from being thousands of times faster across all problems — which is the distinction this repository exists to draw, and which the rest of this page is about. Nothing here refutes the original claim; this test simply did not measure it.
+
+Full certificates: [Frobenius](challenge-runs/tier3-timed-2026-12-01/CERTIFICATE.md), [jksat](challenge-runs/tier3-timed-2026-12-01/CERTIFICATE-jksat.md). Everything submitted so far is in [LEADERBOARD.md](LEADERBOARD.md).
+
+**Still open:** a [fresh set posted on 5 December](challenge-runs/tier3-timed-2026-12-05/) with nothing submitted yet, Tier 2, and the six Tier 4 instances at 19 and 20 rounds that we cannot solve either.
 
 ## What we found
 
@@ -69,7 +94,7 @@ In one sentence: **a large speedup, with checked certificates, on problems that 
 
 A solver that is thousands of times faster "across all problems" will show it on tiers 2 to 4. Every answer must come with a certificate: a satisfying assignment (for Tier 4, one that hashes to the given digest), or a proof of unsatisfiability that a standard checker accepts.
 
-Results are welcome as an issue or a pull request, from anyone, for any solver. We will rerun what we can and publish the outcome whichever way it goes, including if it shows we were wrong to be cautious.
+Results are welcome as an issue or a pull request, from anyone, for any solver. We will rerun what we can and publish the outcome whichever way it goes, including if it shows we were wrong to be cautious. [SUBMITTING.md](SUBMITTING.md) has the layout and the verifier, so you can run the same check we do before you post.
 
 ## The other claims in the thread
 
@@ -77,8 +102,8 @@ The posts make several claims. This repository tests two of them. For fairness, 
 
 | Claim | Can it be checked? | Where it stands |
 |---|---|---|
-| Thousands of times faster "across all problems" | Yes, on neutral benchmarks | The one this challenge is about. Not yet verifiable: the code is not public. |
-| The gap grows as problems get larger | Yes | We see the same with known shortcuts on structured families: the shortcut is polynomial and the general solver is not. So this is expected whether or not the method is new. |
+| Thousands of times faster "across all problems" | Yes, on neutral benchmarks | The one this challenge is about. The code is not public, so it cannot be verified in general. On the one neutral test run so far — 20 unseen random 3-SAT instances — the measured lead over the strongest known method was **1.41×**, not thousands ([above](#the-challenge-was-taken-up)). Tiers 2 and 4 remain untested. |
+| The gap grows as problems get larger | Yes | We see the same with known shortcuts on structured families: the shortcut is polynomial and the general solver is not. So this is expected whether or not the method is new. Where we could measure it directly — the timed test, 400 against 450 variables — the gap did **not** grow: both solvers' times rose about 4.3× to 4.7× per 50 extra variables, and the lead went from 1.48× to 1.35×, within noise for five instances a size. |
 | It solves "a large subset of the NP-complete problem space in polynomial time" | Partly | True of every shortcut used here, each for its own family. The open question is how large the subset is. |
 | Speedups from 3.7x on Hamiltonian-cycle problems from six published families | Yes | The most checkable claim, and a believable size. Families chosen by other people are a fairer test than a home-made table. Our own graph method won on unsolvable cases and lost on one solvable case, so we have little to add here. We read only the opening of that post. |
 | 38,000x to 2,170,000x faster on SHA-256 nonce preimages "in the exponential limit" | Yes, instances are public | Frobenius solves the benchmark by enumeration (about 30M SHA-256 evaluations per second). A plain enumeration loop does the 32-bit case in 47 s against its reported 87 s. The ratios compare hashing speed with CDCL, extrapolated past k ≈ 17. See [the section above](#the-sha-256-nonce-benchmark). |
@@ -91,7 +116,9 @@ We have left out the post's remarks comparing AI models. They are one person's e
 
 The thread also says: "If anyone has a hard SAT problem they want to test this with, please send me the link and I'll hopefully be able to send you back the solution (and proof, for UNSAT)."
 
-That is a generous offer, and it is exactly what Tiers 3 and 4 ask for. So here is our request, made in that spirit:
+That is a generous offer, and it is exactly what Tiers 3 and 4 ask for. **It was taken up**: see [the timed test above](#the-challenge-was-taken-up), where Frobenius returned all 20 answers with certificates and all 20 checked out. The requests below stand for anyone else, and for the tiers nobody has answered yet.
+
+So here is our request, made in that spirit:
 
 - **Tier 3:** the 25 instances written by `shortcuts/tier3.py`, with checksums in `results/MANIFEST-tier3.sha256`. A satisfying assignment for each satisfiable one, and a DRAT or LRAT proof for each unsatisfiable one, with the time taken.
 - **Tier 4:** the 24 instances in `instances/tier4/`, with checksums in `results/MANIFEST-tier4.sha256`. A satisfying assignment for each, with the time taken.
@@ -108,7 +135,23 @@ We will check every certificate and publish the result here. Proofs are checked 
 
 ## Reproduce our numbers
 
-You need Python 3, a C compiler for `python-sat`, and `kissat` on your path.
+Everything that needs no solver installed, in one command — this is also what CI runs on every push:
+
+```bash
+make check
+```
+
+That checks all 96 instances against their published checksums, runs the verifier against its
+negative controls, and confirms the site's numbers still match `results/`. It needs only Python 3.
+
+To build the solvers themselves (kissat, cadical, march_cu, lrat-trim) into `tools/bin`:
+
+```bash
+make solvers
+```
+
+There is also a [Dockerfile](Dockerfile) with all of them, if you would rather not build anything.
+To do it by hand you need Python 3, a C compiler for `python-sat`, and `kissat` on your path.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -151,6 +194,14 @@ The first two write each instance to `shortcuts/cnf/` in DIMACS format as they r
 | `instances/` | all 96 instance files in DIMACS format |
 | `shortcuts/chart.py` | draws the chart |
 | `results/` | our numbers, the chart, and checksums |
+| `verify.py` | checks a submission: every model against the clauses, every proof through a checker |
+| `tools/check_instances.py` | every instance against its checksum, and that it parses as DIMACS |
+| `tools/selftest_verify.py` | negative controls: certificates `verify.py` must reject |
+| `tools/selftest_shortcuts.py` | the shortcuts still answer correctly, by the method we claim |
+| `submissions/` | submitted results, with a worked example |
+| `challenge-runs/` | dated timed tests and the certificates of verification |
+| `docs/` | the [website](https://keithadler.github.io/sat-shortcut-challenge/); `build_data.py` generates its numbers from `results/` |
+| `Makefile`, `Dockerfile` | one-command checks, and a machine with every solver built |
 
 ## Limits of this work
 

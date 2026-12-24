@@ -261,31 +261,33 @@ S = lambda r: "SAT" if r else "UNSAT"
 rows = []
 def add(name, exp, cl, special, note): rows.append((name, exp, cl, special, note))
 
-for n in (8, 16, 32, 64):
-    c, cl = cec('adder', n); add(f"cec_adder_{n}b_rc_vs_ks", False, cl, (lambda c=c: sweep(c)), "sweeping (circuit)")
-for n in (5, 6, 8, 10):
-    c, cl = cec('mult', n); add(f"cec_mult_{n}x{n}_arr_vs_wal", False, cl, (lambda c=c: simulate(c)), "simulate all inputs (circuit)")
-for n, N in ((14, 16127 * 16139), (14, 268435399), (16, 65521 * 65519), (18, 262139 * 262133)):
-    add(f"mult_target_{2*n}b_{'sat' if N % 16127 == 0 or N % 65521 == 0 or N % 262139 == 0 else 'unsat'}", None, mult_target(n, N), None, "no generic shortcut tried")
-for n in (6, 8, 10, 14):
-    cl = chessboard(n, False); add(f"chessboard_{n}x{n}_unsat", False, cl, (lambda cl=cl: matching_solver(cl)), "perfect matching (from CNF)")
-cl = chessboard(14, True); add("chessboard_14x14_sat", True, cl, (lambda cl=cl: matching_solver(cl)), "perfect matching (from CNF)")
-for name, exp, n, E in ham_graphs():
-    add(name, exp, ham_cnf(n, E), (lambda n=n, E=E: ham_solver(n, E)), "graph search (graph)")
-for n, k, m, sd in ((100, 14, 60, 1), (160, 16, 90, 2), (240, 18, 120, 3), (240, 18, 160, 4)):
-    cl = linfew(n, k, m, sd); add(f"xor_plus_clauses_n{n}_free{k}_s{sd}", None, cl, (lambda cl=cl: linfew_solver(cl)), "Gauss + enumerate (from CNF)")
+if __name__ == "__main__":   # building the instances and running the solvers is the script, not the library
 
-print(f"{'instance':32} {'vars':>5} {'clauses':>7} | {'specialised':>20} | {'CaDiCaL':>16} | {'Kissat':>16} | method")
-for name, exp, cl, special, note in rows:
-    fn = f"cnf/{name}.cnf"; gen.write(cl, fn); nv = max(abs(l) for c in cl for l in c)
-    if special:
-        r, ms = timed(special); sp = f"{S(r) if r is not None else 'gave up'} {ms:9.2f} ms"; sa = S(r) if r is not None else None
-    else: sp = "-"; sa = None
-    o, _ = run(['perl', '-e', f'alarm {int(TO*8)}; exec @ARGV', V, 'run_cadical.py', fn]); c = o.split() if o else None
-    cok = c and len(c) == 2 and float(c[1]) < TO; cad = f"{c[0]} {float(c[1])*1000:9.1f} ms" if cok else f"> {TO:.0f} s"
-    o, cpu = run(['kissat', '-q', f'--time={int(TO)}', fn])
-    ka = 'SAT' if o and 's SATISFIABLE' in o else 'UNSAT' if o and 's UNSATISFIABLE' in o else None
-    kis = f"{ka} {cpu*1000:9.1f} ms" if ka else f"> {TO:.0f} s"
-    ans = {a for a in (sa, c[0] if cok else None, ka) if a}
-    bad = len(ans) > 1 or (exp is not None and ans and ans != {S(exp)})
-    print(f"{name:32} {nv:5d} {len(cl):7d} | {sp:>20} | {cad:>16} | {kis:>16} | {note}{'   << DISAGREE' if bad else ''}", flush=True)
+    for n in (8, 16, 32, 64):
+        c, cl = cec('adder', n); add(f"cec_adder_{n}b_rc_vs_ks", False, cl, (lambda c=c: sweep(c)), "sweeping (circuit)")
+    for n in (5, 6, 8, 10):
+        c, cl = cec('mult', n); add(f"cec_mult_{n}x{n}_arr_vs_wal", False, cl, (lambda c=c: simulate(c)), "simulate all inputs (circuit)")
+    for n, N in ((14, 16127 * 16139), (14, 268435399), (16, 65521 * 65519), (18, 262139 * 262133)):
+        add(f"mult_target_{2*n}b_{'sat' if N % 16127 == 0 or N % 65521 == 0 or N % 262139 == 0 else 'unsat'}", None, mult_target(n, N), None, "no generic shortcut tried")
+    for n in (6, 8, 10, 14):
+        cl = chessboard(n, False); add(f"chessboard_{n}x{n}_unsat", False, cl, (lambda cl=cl: matching_solver(cl)), "perfect matching (from CNF)")
+    cl = chessboard(14, True); add("chessboard_14x14_sat", True, cl, (lambda cl=cl: matching_solver(cl)), "perfect matching (from CNF)")
+    for name, exp, n, E in ham_graphs():
+        add(name, exp, ham_cnf(n, E), (lambda n=n, E=E: ham_solver(n, E)), "graph search (graph)")
+    for n, k, m, sd in ((100, 14, 60, 1), (160, 16, 90, 2), (240, 18, 120, 3), (240, 18, 160, 4)):
+        cl = linfew(n, k, m, sd); add(f"xor_plus_clauses_n{n}_free{k}_s{sd}", None, cl, (lambda cl=cl: linfew_solver(cl)), "Gauss + enumerate (from CNF)")
+
+    print(f"{'instance':32} {'vars':>5} {'clauses':>7} | {'specialised':>20} | {'CaDiCaL':>16} | {'Kissat':>16} | method")
+    for name, exp, cl, special, note in rows:
+        fn = f"cnf/{name}.cnf"; gen.write(cl, fn); nv = max(abs(l) for c in cl for l in c)
+        if special:
+            r, ms = timed(special); sp = f"{S(r) if r is not None else 'gave up'} {ms:9.2f} ms"; sa = S(r) if r is not None else None
+        else: sp = "-"; sa = None
+        o, _ = run(['perl', '-e', f'alarm {int(TO*8)}; exec @ARGV', V, 'run_cadical.py', fn]); c = o.split() if o else None
+        cok = c and len(c) == 2 and float(c[1]) < TO; cad = f"{c[0]} {float(c[1])*1000:9.1f} ms" if cok else f"> {TO:.0f} s"
+        o, cpu = run(['kissat', '-q', f'--time={int(TO)}', fn])
+        ka = 'SAT' if o and 's SATISFIABLE' in o else 'UNSAT' if o and 's UNSATISFIABLE' in o else None
+        kis = f"{ka} {cpu*1000:9.1f} ms" if ka else f"> {TO:.0f} s"
+        ans = {a for a in (sa, c[0] if cok else None, ka) if a}
+        bad = len(ans) > 1 or (exp is not None and ans and ans != {S(exp)})
+        print(f"{name:32} {nv:5d} {len(cl):7d} | {sp:>20} | {cad:>16} | {kis:>16} | {note}{'   << DISAGREE' if bad else ''}", flush=True)

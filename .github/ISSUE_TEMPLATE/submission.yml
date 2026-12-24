@@ -1,0 +1,92 @@
+name: Submit a result
+description: Report what your solver did on one of the tiers. Any solver, any outcome.
+title: "[result] <solver> on Tier <n>"
+labels: ["submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time. We rerun what we can and publish the outcome whichever
+        way it comes out, including if it shows we were wrong to be cautious.
+
+        If you can, run `python3 verify.py <your directory>` first — it is the same check we run.
+  - type: input
+    id: solver
+    attributes:
+      label: Solver
+      description: Name and version or commit. Say if it is not public; that is fine, it just limits what we can rerun.
+      placeholder: "kissat 4.0.4 / my-solver @ a1b2c3d"
+    validations: { required: true }
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Which tier
+      options:
+        - "Tier 1 — the 47 instances with known shortcuts"
+        - "Tier 2 — SAT Competition main track"
+        - "Tier 3 — random 3-SAT, no known shortcut"
+        - "Tier 3 timed — a dated set from challenge-runs/"
+        - "Tier 4 — reduced-round SHA-256"
+        - "Something else"
+    validations: { required: true }
+  - type: textarea
+    id: results
+    attributes:
+      label: Results
+      description: >
+        One row per instance in the tier, timeouts included: instance, answer, seconds,
+        certificate, and the baseline's seconds on the same machine. Paste the table or link it.
+      render: text
+      placeholder: |
+        random3sat_n400_s100	UNSAT	91.2	proofs/s100.lrat	132.4
+        random3sat_n400_s102	SAT	3.1	models/s102.model	4.0
+    validations: { required: true }
+  - type: input
+    id: certificates
+    attributes:
+      label: Where are the certificates?
+      description: >
+        A link to the models and proofs. Proofs are often large; a cloud link or a release
+        asset is fine, and we will fetch them. An answer without a certificate does not count.
+    validations: { required: true }
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware, and cores used
+      placeholder: "AMD Ryzen 9 5950X, one core per solver"
+    validations: { required: true }
+  - type: input
+    id: baseline
+    attributes:
+      label: Baseline you ran on the same machine
+      description: "Kissat, with a stated release. On Tier 3, march_cu in plain mode (-p) as well."
+      placeholder: "Kissat 4.0.4 default options; march_cu commit 705b60c, -p"
+    validations: { required: true }
+  - type: input
+    id: limit
+    attributes:
+      label: Time limit per instance
+      placeholder: "300 s"
+    validations: { required: true }
+  - type: dropdown
+    id: given
+    attributes:
+      label: What was the solver given?
+      options:
+        - "The DIMACS file only"
+        - "Also the original circuit or graph"
+    validations: { required: true }
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Caveats, tuning, instances you skipped and why, or anything you think we would get wrong.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you post
+      options:
+        - label: Every instance in the tier is reported, including the ones that timed out or came out wrong.
+          required: true
+        - label: Every SAT answer has a model and every UNSAT answer has a DRAT or LRAT proof.
+          required: true

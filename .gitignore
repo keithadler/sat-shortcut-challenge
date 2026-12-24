@@ -1,3 +1,6 @@
 cnf/
 __pycache__/
 .venv/
+tools/bin/
+report-*.json
+summary.txt

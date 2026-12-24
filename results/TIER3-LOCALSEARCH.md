@@ -41,4 +41,16 @@ cc -O2 -o probsat shortcuts/probsat.c -lm
 ./probsat instances/tier3/random3sat_n300_s3.cnf 1
 ```
 
-The second argument is the seed.
+The second argument is the seed. Add `--model` to print the satisfying assignment as DIMACS
+`s`/`v` lines, which is the certificate the challenge asks for:
+
+```bash
+./probsat instances/tier3/random3sat_n300_s3.cnf 1 2000000000 --model > s3.model
+```
+
+```bash
+python3 verify.py submissions/example-probsat/
+```
+
+[`submissions/example-probsat/`](../submissions/example-probsat) holds those models for all 15
+satisfiable instances, as a worked example of the submission layout.

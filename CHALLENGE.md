@@ -57,3 +57,13 @@ We suggest, and others may reasonably disagree:
 ## Submitting
 
 Open an issue or a pull request with your results file, the certificates or a link to them, and the hardware. We will rerun what we can and add it to the results, whichever way it comes out.
+
+[SUBMITTING.md](SUBMITTING.md) gives the directory layout and the verifier we use, so you can check your own certificates first:
+
+```bash
+python3 verify.py submissions/my-solver/
+```
+
+Results received so far are in [LEADERBOARD.md](LEADERBOARD.md). There is a
+[submission form](https://github.com/keithadler/sat-shortcut-challenge/issues/new?template=submission.yml)
+that asks for exactly what the rules above need.

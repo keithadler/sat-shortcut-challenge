@@ -1,7 +1,10 @@
 /* Minimal probSAT (Balint & Schoening 2012), break-only polynomial variant for 3-SAT: cb = 2.06, eps = 0.9.
-   Usage: probsat file.cnf [seed] [maxflips]. Prints SAT + time, and checks the assignment. */
+   Usage: probsat file.cnf [seed] [maxflips] [--model]. Prints SAT + time, and checks the assignment.
+   With --model it also writes the satisfying assignment as DIMACS s/v lines, so the answer comes
+   with the certificate the challenge asks for: probsat f.cnf 1 2000000000 --model > f.model */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 #include <time.h>
 #include <stdint.h>
@@ -44,5 +47,16 @@ int main(int argc, char **argv){
   double ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
   int ok = 1; for (int i = 0; i < m && ok; i++) ok = TRUE(cl[i][0]) || TRUE(cl[i][1]) || TRUE(cl[i][2]);
   printf("%s %.2f ms %ld flips\n", nu ? "UNKNOWN" : ok ? "SAT(checked)" : "BUG", ms, flips);
+  int want_model = 0;
+  for (int i = 2; i < argc; i++) if (!strcmp(argv[i], "--model")) want_model = 1;
+  if (want_model && !nu && ok){
+    printf("s SATISFIABLE\n");
+    for (int v = 1; v <= n; v++){
+      if (v % 20 == 1) printf("v");
+      printf(" %d", a[v] ? v : -v);
+      if (v % 20 == 0 || v == n) printf("\n");
+    }
+    printf("v 0\n");
+  }
   return 0;
 }

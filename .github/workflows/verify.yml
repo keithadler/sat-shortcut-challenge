@@ -1,0 +1,79 @@
+name: verify
+
+# The challenge asks other people for checked certificates, so it should hold itself to the
+# same standard on every push: the instances are the bytes the manifests say, the verifier
+# accepts good certificates and rejects bad ones, and the site's numbers still match results/.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instances:
+    name: instances match their checksums
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python3 tools/check_instances.py
+
+  verifier:
+    name: the verifier accepts good and rejects bad
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build lrat-trim, so the proof path is exercised too
+        run: |
+          git clone --depth 1 https://github.com/arminbiere/lrat-trim /tmp/lrat-trim
+          cd /tmp/lrat-trim && ./configure && make
+          echo "/tmp/lrat-trim" >> "$GITHUB_PATH"
+      - name: Negative controls for verify.py
+        run: python3 tools/selftest_verify.py
+      - name: The worked example must verify
+        run: python3 verify.py submissions/example-probsat/ --no-proofs
+
+  shortcuts:
+    name: the shortcuts still agree with the solvers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install python-sat
+        run: python3 -m pip install --quiet python-sat
+      - name: Gauss, matching and the rest, checked against CaDiCaL
+        run: python3 tools/selftest_shortcuts.py
+
+  site-data:
+    name: the site's numbers match results/
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: docs/data.json is regenerated from results/ and unchanged
+        run: python3 docs/build_data.py --check
+
+  probsat:
+    name: probSAT builds and solves with a checkable model
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: cc -O2 -o probsat shortcuts/probsat.c -lm
+      - name: Solve a satisfiable Tier 3 instance and check the model
+        run: |
+          mkdir -p /tmp/sub/certificates
+          ./probsat instances/tier3/random3sat_n300_s2.cnf 7 2000000000 --model \
+            | sed -n '/^v/p' > /tmp/sub/certificates/m.model
+          printf 'random3sat_n300_s2\tSAT\t0.01\tcertificates/m.model\t0.07\n' > /tmp/sub/results.tsv
+          python3 verify.py /tmp/sub --no-proofs

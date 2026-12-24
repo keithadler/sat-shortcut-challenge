@@ -1,0 +1,10 @@
+{
+ "solver": "probSAT (reference implementation, shortcuts/probsat.c)",
+ "version": "break-only polynomial variant, cb=2.06, eps=0.9, seed 1",
+ "author": "the challenge itself — this is a worked example, not a competitive entry",
+ "hardware": "Apple M2 Pro, one core",
+ "time_limit_s": 300,
+ "baseline": "Kissat 4.0.4, from results/TIER3-BASELINE.md",
+ "tier": 3,
+ "notes": "probSAT is a stochastic local search. It finds models and cannot prove unsatisfiability, so the 10 unsatisfiable instances are reported as unsolved. It is here to show the submission layout and to give CI something real to check, not to claim anything."
+}

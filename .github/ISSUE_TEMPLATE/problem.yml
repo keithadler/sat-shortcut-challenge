@@ -1,0 +1,21 @@
+name: Report a problem
+description: A mistake in the numbers, an instance that will not parse, a broken script, or an argument you think is wrong.
+title: "[problem] "
+labels: ["problem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Corrections are genuinely welcome, including to the reasoning rather than the code.
+        If a claim here is wrong we would rather know.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to see it
+      description: A command, a file and line, or the paragraph you are disputing.
+      render: text

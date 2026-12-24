@@ -1,0 +1,6 @@
+.git
+.venv
+tools/bin
+shortcuts/cnf
+**/__pycache__
+challenge-runs/**/*.zip
